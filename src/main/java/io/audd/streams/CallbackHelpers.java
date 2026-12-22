@@ -72,13 +72,11 @@ public final class CallbackHelpers {
             StreamCallbackNotification n;
             try {
                 n = MAPPER.treeToValue(notifNode, StreamCallbackNotification.class);
+                if (body.has("time")) n.setTime(MAPPER.treeToValue(body.get("time"), Long.class));
             } catch (Exception e) {
                 throw new AudDSerializationError("callback notification: " + e.getMessage(), body.toString());
             }
             n.setRawResponse(body);
-            if (body.has("time") && body.get("time").isNumber()) {
-                n.setTime(body.get("time").asLong());
-            }
             return CallbackEvent.ofNotification(n);
         }
 

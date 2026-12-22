@@ -76,6 +76,51 @@ class StreamCallbackParseTest {
     }
 
     @Test
+    void numbersThatDoNotFit_leaveOnlyTheirFieldEmpty() {
+        for (String number : new String[] {"1e19", "-1e19", "1e999", "99999999999999999999", "-99999999999999999999",
+                "9223372036854775808", "\"1e19\"", "\"99999999999999999999\"", "\"" + "9".repeat(2000) + "\""}) {
+            StreamCallbackMatch match = matchWithEveryNumber(number);
+            assertThat(match.radioId()).as(number).isNull();
+            assertThat(match.playLength()).as(number).isNull();
+            assertThat(match.song().title()).as(number).isEqualTo("T");
+            assertThat(match.song().score()).as(number).isNull();
+            assertThat(match.song().audioId()).as(number).isNull();
+            StreamCallbackNotification n = notificationWithEveryNumber(number);
+            assertThat(n.radioId()).as(number).isNull();
+            assertThat(n.notificationCode()).as(number).isNull();
+            assertThat(n.time()).as(number).isNull();
+            assertThat(n.notificationMessage()).as(number).isEqualTo("can't connect");
+        }
+    }
+
+    @Test
+    void numbersThatOnlyFitALong_leaveIntFieldsEmpty() {
+        for (String number : new String[] {"5000000000", "5e9", "\"5000000000\"", "\"5e9\""}) {
+            StreamCallbackMatch match = matchWithEveryNumber(number);
+            assertThat(match.radioId()).as(number).isEqualTo(5_000_000_000L);
+            assertThat(match.playLength()).as(number).isNull();
+            assertThat(match.song().title()).as(number).isEqualTo("T");
+            assertThat(match.song().score()).as(number).isNull();
+            StreamCallbackNotification n = notificationWithEveryNumber(number);
+            assertThat(n.notificationCode()).as(number).isNull();
+            assertThat(n.time()).as(number).isEqualTo(5_000_000_000L);
+            assertThat(n.notificationMessage()).as(number).isEqualTo("can't connect");
+        }
+    }
+
+    private static StreamCallbackMatch matchWithEveryNumber(String number) {
+        return CallbackHelpers.parseCallback(("{\"result\":{\"radio_id\":#,\"play_length\":#,"
+                + "\"results\":[{\"title\":\"T\",\"score\":#,\"audio_id\":#}]}}")
+                .replace("#", number).getBytes(StandardCharsets.UTF_8)).match().orElseThrow();
+    }
+
+    private static StreamCallbackNotification notificationWithEveryNumber(String number) {
+        return CallbackHelpers.parseCallback(("{\"notification\":{\"radio_id\":#,\"notification_code\":#,"
+                + "\"notification_message\":\"can't connect\"},\"time\":#}")
+                .replace("#", number).getBytes(StandardCharsets.UTF_8)).notification().orElseThrow();
+    }
+
+    @Test
     void bodiesThatAreNotCallbacks_throwTheSdksError() {
         for (String body : new String[] {"", "hello", "null", "7", "[]", "{}", "{\"result\":null}", "{\"result\":[]}",
                 "{\"notification\":null}", "{\"notification\":[]}", "{\"notification\":\"x\"}"}) {

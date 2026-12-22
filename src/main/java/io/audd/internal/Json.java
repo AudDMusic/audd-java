@@ -2,6 +2,8 @@ package io.audd.internal;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.core.exc.InputCoercionException;
+import com.fasterxml.jackson.core.exc.StreamConstraintsException;
 import com.fasterxml.jackson.databind.BeanDescription;
 import com.fasterxml.jackson.databind.DeserializationConfig;
 import com.fasterxml.jackson.databind.DeserializationContext;
@@ -122,7 +124,9 @@ public final class Json {
      * {@code START_OBJECT}/{@code START_ARRAY} (a container where a scalar is
      * expected), it skips the subtree and yields {@code null}. Every other token
      * — including all the wrong-but-convertible scalars — flows to the delegate
-     * and its coercion/handler path unchanged.
+     * and its coercion/handler path unchanged. A number outside the range of the
+     * declared type yields {@code null} too: Jackson reports it with an exception
+     * that never reaches the problem handler.
      */
     private static final class ScalarShapeGuardDeserializer extends JsonDeserializer<Object> {
         private final JsonDeserializer<?> delegate;
@@ -138,7 +142,11 @@ public final class Json {
                 p.skipChildren();
                 return null;
             }
-            return delegate.deserialize(p, ctxt);
+            try {
+                return delegate.deserialize(p, ctxt);
+            } catch (InputCoercionException | StreamConstraintsException e) {
+                return null;
+            }
         }
 
         @Override
@@ -231,7 +239,7 @@ public final class Json {
                     Long l = parseLongStrict(s);
                     if (l == null) {
                         Double d = parseDoubleStrict(s);   // "8.9" for an int field -> truncate.
-                        if (d == null) return null;
+                        if (d == null || d < -0x1p63 || d >= 0x1p63) return null;
                         l = (long) (double) d;
                     }
                     return toIntegral(l, targetType);
@@ -306,11 +314,14 @@ public final class Json {
             || c == Float.class || c == float.class;
     }
 
-    /** Box a long into the concrete integral type the field declares. */
+    /**
+     * Box a long into the concrete integral type the field declares, or
+     * {@code null} when it is outside that type's range.
+     */
     private static Object toIntegral(long v, Class<?> c) {
-        if (c == Integer.class || c == int.class) return (int) v;
-        if (c == Short.class || c == short.class) return (short) v;
-        if (c == Byte.class || c == byte.class) return (byte) v;
+        if (c == Integer.class || c == int.class) return v == (int) v ? (Object) (int) v : null;
+        if (c == Short.class || c == short.class) return v == (short) v ? (Object) (short) v : null;
+        if (c == Byte.class || c == byte.class) return v == (byte) v ? (Object) (byte) v : null;
         return v; // Long / long
     }
 
