@@ -93,6 +93,7 @@ link — no metadata-block opt-in needed:
 import io.audd.AudD;
 import io.audd.models.RecognitionResult;
 import io.audd.models.StreamingProvider;
+import java.nio.file.Path;
 
 try (AudD audd = new AudD("your-token")) {
     RecognitionResult r = audd.recognize(Path.of("clip.mp3"));
@@ -130,6 +131,8 @@ RecognitionResult r = audd.recognize(
         .returnMetadata("apple_music", "spotify")
         .build()
 );
+if (r == null) return;   // no match
+
 if (r.appleMusic() != null) System.out.println("Apple Music: " + r.appleMusic().url());
 if (r.spotify()    != null) System.out.println("Spotify uri: " + r.spotify().uri());
 System.out.println("preview:     " + r.previewUrl());  // first preview across requested providers, null if none
@@ -229,6 +232,7 @@ source type, throw `IllegalArgumentException` before anything is sent.
 ## Configuration
 
 ```java
+import io.audd.AudD;
 import okhttp3.OkHttpClient;
 
 AudD audd = AudD.builder()
@@ -267,6 +271,7 @@ network method. Same builder, same configuration:
 
 ```java
 import io.audd.AsyncAudD;
+import io.audd.AudD;
 
 try (AsyncAudD audd = AudD.builder().apiToken("your-token").buildAsync()) {
     audd.recognize("https://audd.tech/example.mp3")
