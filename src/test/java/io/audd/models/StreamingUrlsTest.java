@@ -26,9 +26,8 @@ class StreamingUrlsTest {
     void streamingUrl_lisTnRedirect() throws Exception {
         RecognitionResult r = parseResult("{\"timecode\":\"00:01\",\"song_link\":\"https://lis.tn/abc\"}");
         assertThat(r.streamingUrl(StreamingProvider.SPOTIFY)).isEqualTo("https://lis.tn/abc?spotify");
-        assertThat(r.streamingUrl(StreamingProvider.APPLE_MUSIC)).isEqualTo("https://lis.tn/abc?apple_music");
+        assertThat(r.streamingUrl(StreamingProvider.APPLE_MUSIC)).isEqualTo("https://lis.tn/abc?apple");
         assertThat(r.streamingUrl(StreamingProvider.DEEZER)).isEqualTo("https://lis.tn/abc?deezer");
-        assertThat(r.streamingUrl(StreamingProvider.NAPSTER)).isEqualTo("https://lis.tn/abc?napster");
         assertThat(r.streamingUrl(StreamingProvider.YOUTUBE)).isEqualTo("https://lis.tn/abc?youtube");
     }
 
@@ -77,12 +76,13 @@ class StreamingUrlsTest {
     }
 
     @Test
-    void streamingUrl_napsterHrefFromExtras() throws Exception {
+    @SuppressWarnings("deprecation")
+    void streamingUrl_returnsNullForNapsterWhichHasShutDown() throws Exception {
         RecognitionResult r = parseResult(
-                "{\"timecode\":\"00:01\",\"song_link\":\"https://www.youtube.com/watch?v=x\","
+                "{\"timecode\":\"00:01\",\"song_link\":\"https://lis.tn/abc\","
                         + "\"napster\":{\"id\":\"x\",\"href\":\"https://api.napster.com/v2.2/tracks/abc\"}}");
-        assertThat(r.streamingUrl(StreamingProvider.NAPSTER))
-                .isEqualTo("https://api.napster.com/v2.2/tracks/abc");
+        assertThat(r.streamingUrl(StreamingProvider.NAPSTER)).isNull();
+        assertThat(r.streamingUrls()).doesNotContainKey(StreamingProvider.NAPSTER);
     }
 
     // ---- streamingUrls: bulk resolution -------------------------------------
@@ -91,8 +91,13 @@ class StreamingUrlsTest {
     void streamingUrls_listsEveryResolvableProviderForLisTn() throws Exception {
         RecognitionResult r = parseResult("{\"timecode\":\"00:01\",\"song_link\":\"https://lis.tn/abc\"}");
         Map<StreamingProvider, String> urls = r.streamingUrls();
-        assertThat(urls).containsOnlyKeys(StreamingProvider.values());
-        assertThat(urls.get(StreamingProvider.YOUTUBE)).endsWith("?youtube");
+        assertThat(urls).containsExactly(
+                Map.entry(StreamingProvider.SPOTIFY, "https://lis.tn/abc?spotify"),
+                Map.entry(StreamingProvider.APPLE_MUSIC, "https://lis.tn/abc?apple"),
+                Map.entry(StreamingProvider.DEEZER, "https://lis.tn/abc?deezer"),
+                Map.entry(StreamingProvider.YOUTUBE, "https://lis.tn/abc?youtube"));
+        EnterpriseMatch m = MAPPER.readValue("{\"song_link\":\"https://lis.tn/abc\"}", EnterpriseMatch.class);
+        assertThat(m.streamingUrls()).isEqualTo(urls);
     }
 
     // ---- previewUrl: priority chain -----------------------------------------
@@ -137,7 +142,8 @@ class StreamingUrlsTest {
                 "{\"score\":80,\"timecode\":\"00:01\",\"song_link\":\"https://lis.tn/xyz\"}",
                 EnterpriseMatch.class);
         assertThat(m.streamingUrl(StreamingProvider.SPOTIFY)).isEqualTo("https://lis.tn/xyz?spotify");
-        assertThat(m.streamingUrls()).hasSize(StreamingProvider.values().length);
+        assertThat(m.streamingUrl(StreamingProvider.APPLE_MUSIC)).isEqualTo("https://lis.tn/xyz?apple");
+        assertThat(m.streamingUrls()).hasSize(4);
     }
 
     @Test

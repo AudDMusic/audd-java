@@ -6,7 +6,7 @@
 
   <groupId>io.audd</groupId>
   <artifactId>audd</artifactId>
-  <version>1.5.21</version>
+  <version>1.6.0</version>
   <packaging>jar</packaging>
 
   <name>AudD Java SDK</name>
@@ -93,6 +93,18 @@
           <source>11</source>
           <target>11</target>
         </configuration>
+        <executions>
+          <execution>
+            <id>default-compile</id>
+            <configuration>
+              <!-- OkHttp's RequestBody has a method with a parameter of an Okio type. Maven keeps Okio on
+                   the classpath, because the first of its two jars is a module without classes. -->
+              <compilerArgs>
+                <arg>--add-reads=io.audd=ALL-UNNAMED</arg>
+              </compilerArgs>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -122,6 +134,9 @@
         <configuration>
           <doclint>none</doclint>
           <quiet>true</quiet>
+          <additionalOptions>
+            <additionalOption>--add-reads=io.audd=ALL-UNNAMED</additionalOption>
+          </additionalOptions>
         </configuration>
         <executions>
           <execution>

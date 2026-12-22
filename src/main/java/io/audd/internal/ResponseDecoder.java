@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  *   <li>2xx with non-JSON body → {@code AudDSerializationError}</li>
  *   <li>{@code status=error} with code-51 + result → emit deprecation warning, strip error, fall through (C3)</li>
  *   <li>{@code status=error} otherwise → raise typed exception</li>
- *   <li>{@code status=success} → return body</li>
+ *   <li>{@code status=success} → return body, after a code-51 {@code warning} in it has reached the deprecation hook</li>
  * </ul>
  */
 public final class ResponseDecoder {
@@ -61,6 +61,10 @@ public final class ResponseDecoder {
             throw exc;
         }
         if ("success".equals(status)) {
+            JsonNode warning = body.path("warning");
+            if (warning.path("error_code").asInt(0) == DEPRECATED_PARAMS_CODE) {
+                reportDeprecation(warning, onDeprecation);
+            }
             return body;
         }
         // Some endpoints (callbacks) use status="-"; we accept that too for callback bodies.
@@ -88,15 +92,19 @@ public final class ResponseDecoder {
             // No usable result — let the normal error path raise.
             return body;
         }
-        String message = err.path("error_message").asText("Deprecated parameter used");
+        reportDeprecation(err, onDeprecation);
+        com.fasterxml.jackson.databind.node.ObjectNode obj = (com.fasterxml.jackson.databind.node.ObjectNode) body.deepCopy();
+        obj.remove("error");
+        obj.put("status", "success");
+        return obj;
+    }
+
+    private static void reportDeprecation(JsonNode warning, Consumer<String> onDeprecation) {
+        String message = warning.path("error_message").asText("Deprecated parameter used");
         if (onDeprecation != null) {
             onDeprecation.accept(message);
         } else {
             java.util.logging.Logger.getLogger("io.audd").warning(message);
         }
-        com.fasterxml.jackson.databind.node.ObjectNode obj = (com.fasterxml.jackson.databind.node.ObjectNode) body.deepCopy();
-        obj.remove("error");
-        obj.put("status", "success");
-        return obj;
     }
 }

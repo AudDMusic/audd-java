@@ -169,7 +169,7 @@ public final class AudD implements AutoCloseable {
 
         JsonNode body = ResponseDecoder.decodeOrRaise(resp, onDeprecation, false);
         JsonNode result = body.path("result");
-        if (result.isMissingNode() || result.isNull()) return null;
+        if (!result.isObject()) return null;
         try {
             RecognitionResult r = MAPPER.treeToValue(result, RecognitionResult.class);
             r.setRawResponse(result);
@@ -212,6 +212,7 @@ public final class AudD implements AutoCloseable {
         List<EnterpriseMatch> out = new ArrayList<>();
         if (result == null || !result.isArray()) return out;
         for (JsonNode chunkNode : result) {
+            if (!chunkNode.isObject()) continue;
             try {
                 EnterpriseChunkResult chunk = MAPPER.treeToValue(chunkNode, EnterpriseChunkResult.class);
                 if (chunk != null && chunk.songs() != null) {
@@ -338,10 +339,11 @@ public final class AudD implements AutoCloseable {
     static void applyChunkPositions(EnterpriseChunkResult chunk) {
         Double base = offsetToSeconds(chunk.offset());
         if (base == null) return;
+        long baseMs = Math.round(base * 1000);
         for (EnterpriseMatch song : chunk.songs()) {
             if (song == null) continue;
-            song.startSeconds = base + (song.startOffset == null ? 0 : song.startOffset) / 1000.0;
-            song.endSeconds = base + (song.endOffset == null ? 0 : song.endOffset) / 1000.0;
+            song.startSeconds = (baseMs + (song.startOffset == null ? 0 : song.startOffset)) / 1000.0;
+            song.endSeconds = (baseMs + (song.endOffset == null ? 0 : song.endOffset)) / 1000.0;
         }
     }
 

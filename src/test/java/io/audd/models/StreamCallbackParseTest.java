@@ -52,6 +52,39 @@ class StreamCallbackParseTest {
     }
 
     @Test
+    void songFromYourOwnCatalog_carriesItsAudioId() throws Exception {
+        JsonNode body = M.readTree(
+                "{\"result\":{\"results\":[{\"audio_id\":146,\"title\":\"T\"},{\"title\":\"U\"}]}}");
+        StreamCallbackMatch match = CallbackHelpers.parseCallback(body).match().orElseThrow();
+        assertThat(match.song().audioId()).isEqualTo(146);
+        assertThat(match.song().extras()).doesNotContainKey("audio_id");
+        assertThat(match.alternatives().get(0).audioId()).isNull();
+    }
+
+    @Test
+    void fieldsOfTheWrongKind_areNotAnError() {
+        StreamCallbackMatch match = CallbackHelpers.parseCallback(("{\"result\":{\"radio_id\":[7],\"timestamp\":{\"a\":1},"
+                + "\"play_length\":[1],\"results\":[1,null,\"x\",{\"title\":\"T\",\"score\":\"85\"}]}}").getBytes(StandardCharsets.UTF_8))
+                .match().orElseThrow();
+        assertThat(match.song().title()).isEqualTo("T");
+        assertThat(match.song().score()).isEqualTo(85);
+        assertThat(match.alternatives()).isEmpty();
+        StreamCallbackNotification n = CallbackHelpers.parseCallback(
+                "{\"notification\":{\"radio_id\":[3],\"notification_code\":{\"a\":1}},\"time\":{\"a\":1}}".getBytes(StandardCharsets.UTF_8))
+                .notification().orElseThrow();
+        assertThat(n.notificationMessage()).isNull();
+    }
+
+    @Test
+    void bodiesThatAreNotCallbacks_throwTheSdksError() {
+        for (String body : new String[] {"", "hello", "null", "7", "[]", "{}", "{\"result\":null}", "{\"result\":[]}",
+                "{\"notification\":null}", "{\"notification\":[]}", "{\"notification\":\"x\"}"}) {
+            assertThatThrownBy(() -> CallbackHelpers.parseCallback(body.getBytes(StandardCharsets.UTF_8)))
+                    .as(body).isInstanceOf(AudDSerializationError.class);
+        }
+    }
+
+    @Test
     void notificationPayload_parsesWithOuterTime() throws Exception {
         String json = "{\"status\":\"-\",\"notification\":{\"radio_id\":3,\"stream_running\":false,"
                 + "\"notification_code\":650,\"notification_message\":\"oops\"},\"time\":1587939136}";

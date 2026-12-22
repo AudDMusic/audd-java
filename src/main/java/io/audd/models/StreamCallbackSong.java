@@ -12,6 +12,8 @@ import java.util.List;
  * variant catalog releases, alternate catalog spellings, near-duplicates).
  */
 public final class StreamCallbackSong extends ForwardCompatible {
+    /** Set when the song is from your own catalog: the ID you passed to {@code customCatalog().add}. */
+    @JsonProperty("audio_id") public Integer audioId;
     @JsonProperty("artist") public String artist;
     @JsonProperty("title") public String title;
     @JsonProperty("score") public Integer score;
@@ -24,9 +26,11 @@ public final class StreamCallbackSong extends ForwardCompatible {
     @JsonProperty("apple_music") public AppleMusicMetadata appleMusic;
     @JsonProperty("spotify") public SpotifyMetadata spotify;
     @JsonProperty("deezer") public DeezerMetadata deezer;
-    @JsonProperty("napster") public NapsterMetadata napster;
+    /** @deprecated Napster has shut down, and the API no longer returns its data. */
+    @Deprecated @JsonProperty("napster") public NapsterMetadata napster;
     @JsonProperty("musicbrainz") public List<MusicBrainzEntry> musicbrainz;
 
+    public Integer audioId() { return audioId; }
     public String artist() { return artist; }
     public String title() { return title; }
     public Integer score() { return score; }
@@ -39,6 +43,7 @@ public final class StreamCallbackSong extends ForwardCompatible {
     public AppleMusicMetadata appleMusic() { return appleMusic; }
     public SpotifyMetadata spotify() { return spotify; }
     public DeezerMetadata deezer() { return deezer; }
-    public NapsterMetadata napster() { return napster; }
+    /** @deprecated Napster has shut down, and the API no longer returns its data. */
+    @Deprecated public NapsterMetadata napster() { return napster; }
     public List<MusicBrainzEntry> musicbrainz() { return musicbrainz; }
 }

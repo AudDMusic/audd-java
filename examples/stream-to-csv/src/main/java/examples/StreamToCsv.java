@@ -194,6 +194,10 @@ public final class StreamToCsv {
         }
     }
 
+    /**
+     * Appends the match's row. A match is one play of a song: one row, with the top
+     * match. Other candidates for the same play are in {@code match.alternatives()}.
+     */
     static void handleMatch(io.audd.models.StreamCallbackMatch match, int radioId,
                             BufferedWriter csv, PrintStream err) throws IOException {
         String ts = Instant.now().atOffset(java.time.ZoneOffset.UTC)
@@ -202,9 +206,6 @@ public final class StreamToCsv {
         writeRow(csv, ts, radioId, top);
         err.printf("logged %s — %s (radio_id=%d)%n",
                 nullToEmpty(top.artist()), nullToEmpty(top.title()), radioId);
-        for (StreamCallbackSong alt : match.alternatives()) {
-            writeRow(csv, ts, radioId, alt);
-        }
     }
 
     private static void writeRow(BufferedWriter csv, String ts, int radioId, StreamCallbackSong s)

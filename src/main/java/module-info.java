@@ -11,7 +11,7 @@
  *       ({@code AudD}, {@code AsyncAudD}) plus shared option types.</li>
  *   <li>{@link io.audd.streams} — Streams (radio monitoring) endpoints.</li>
  *   <li>{@link io.audd.customcatalog} — Custom-catalog management.</li>
- *   <li>{@link io.audd.advanced} — Lyrics search, Apple Music / Deezer / Napster lookups.</li>
+ *   <li>{@link io.audd.advanced} — Requests to endpoints that have no typed method of their own.</li>
  *   <li>{@link io.audd.errors} — Sealed exception hierarchy mapping every
  *       documented AudD error code.</li>
  *   <li>{@link io.audd.models} — Forward-compatible response DTOs.</li>

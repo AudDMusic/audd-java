@@ -5,12 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.HttpUrl;
+import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
+import okio.BufferedSink;
 
 import java.io.IOException;
 import java.util.Map;
@@ -226,9 +228,24 @@ public final class HttpClient implements AutoCloseable {
         }
         return new Request.Builder()
                 .url(url)
-                .post(mb.build())
+                .post(sentOnce(mb.build()))
                 .header("User-Agent", UserAgent.value())
                 .build();
+    }
+
+    /**
+     * The same body, marked so that OkHttp never sends it a second time by
+     * itself (it would when a connection it had kept open breaks before the
+     * answer, and after a 408 or a 503 with {@code Retry-After: 0}). Whether
+     * a request is sent again is up to {@link RetryPolicy}.
+     */
+    private static RequestBody sentOnce(RequestBody body) {
+        return new RequestBody() {
+            @Override public MediaType contentType() { return body.contentType(); }
+            @Override public long contentLength() throws IOException { return body.contentLength(); }
+            @Override public void writeTo(BufferedSink sink) throws IOException { body.writeTo(sink); }
+            @Override public boolean isOneShot() { return true; }
+        };
     }
 
     private Request buildGetRequest(String url, Map<String, String> params) {

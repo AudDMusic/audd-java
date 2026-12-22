@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -128,6 +129,67 @@ class AudDTest {
     }
 
     @Test
+    void aResultOfTheWrongKind_isNoMatch() throws Exception {
+        for (String result : List.of("[]", "\"x\"", "7", "true")) {
+            server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":" + result + "}"));
+            assertThat(audd.recognize("https://example.com/audio.mp3")).as(result).isNull();
+        }
+        server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":"
+            + "[1,null,\"x\",{\"offset\":\"00:00\",\"songs\":[{\"title\":\"T\"}]}]}"));
+        assertThat(audd.recognizeEnterprise("https://example.com/audio.mp3")).hasSize(1);
+    }
+
+    @Test
+    void aResultOfTheWrongKind_isNoMatch_async() throws Exception {
+        String base = server.url("/").toString().replaceAll("/$", "");
+        try (AsyncAudD async = AudD.builder().apiToken("test").apiBase(base).enterpriseBase(base).maxRetries(1).buildAsync()) {
+            server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":[]}"));
+            assertThat(async.recognize("https://example.com/audio.mp3").get()).isNull();
+            server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":"
+                + "[1,null,\"x\",{\"offset\":\"00:00\",\"songs\":[{\"title\":\"T\"}]}]}"));
+            assertThat(async.recognizeEnterprise("https://example.com/audio.mp3").get()).hasSize(1);
+        }
+    }
+
+    @Test
+    void recognize_warning51_reachesOnDeprecation() throws Exception {
+        List<String> seen = new ArrayList<>();
+        try (AudD local = AudD.builder().apiToken("test")
+                .apiBase(server.url("/").toString().replaceAll("/$", "")).onDeprecation(seen::add).build()) {
+            for (String result : List.of("{\"title\":\"T\"}", "null")) {   // a match, no match
+                server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":" + result
+                    + ",\"warning\":{\"error_code\":51,\"error_message\":\"you used deprecated parameters\"}}"));
+            }
+            server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":null,\"warning\":\"text\"}"));
+
+            assertThat(local.recognize("https://example.com/audio.mp3").title()).isEqualTo("T");
+            assertThat(local.recognize("https://example.com/audio.mp3")).isNull();
+            assertThat(local.recognize("https://example.com/audio.mp3")).isNull();
+        }
+        assertThat(seen).containsExactly("you used deprecated parameters", "you used deprecated parameters");
+    }
+
+    @Test
+    void recognize_warning51_isLoggedWithoutAHook() throws Exception {
+        List<String> logged = new ArrayList<>();
+        java.util.logging.Handler handler = new java.util.logging.Handler() {
+            @Override public void publish(java.util.logging.LogRecord r) { logged.add(r.getLevel() + ": " + r.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        java.util.logging.Logger logger = java.util.logging.Logger.getLogger("io.audd");
+        logger.addHandler(handler);
+        try {
+            server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":null,"
+                + "\"warning\":{\"error_code\":51,\"error_message\":\"you used deprecated parameters\"}}"));
+            audd.recognize("https://example.com/audio.mp3");
+        } finally {
+            logger.removeHandler(handler);
+        }
+        assertThat(logged).containsExactly("WARNING: you used deprecated parameters");
+    }
+
+    @Test
     void recognize_code51WithoutResult_throwsInvalidRequest() throws Exception {
         server.enqueue(new MockResponse().setBody(
             "{\"status\":\"error\",\"error\":{\"error_code\":51,\"error_message\":\"deprecated param\"}}"));
@@ -169,6 +231,17 @@ class AudDTest {
         // Chunk with absent offset -> positions stay null.
         assertThat(matches.get(1).startSeconds()).isNull();
         assertThat(matches.get(1).endSeconds()).isNull();
+    }
+
+    @Test
+    void recognizeEnterprise_givesPositionsToTheMillisecond() throws Exception {
+        server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":["
+            + "{\"offset\":\"00:24\",\"songs\":[{\"start_offset\":9020,\"end_offset\":9980}]}]}"));
+
+        EnterpriseMatch match = audd.recognizeEnterprise("https://example.com/audio.mp3",
+            EnterpriseOptions.builder().limit(1).build()).get(0);
+        assertThat(match.startSeconds()).isEqualTo(33.02); // exactly, not 33.019999999999996
+        assertThat(match.endSeconds()).isEqualTo(33.98);
     }
 
     @Test

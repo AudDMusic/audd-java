@@ -92,7 +92,7 @@ public final class EnterpriseMatch extends ForwardCompatible {
     @JsonIgnore
     public String streamingUrl(StreamingProvider provider) {
         if (provider == null) throw new IllegalArgumentException("provider is required");
-        return StreamingUrls.lisTnRedirect(songLink, provider.slug());
+        return StreamingUrls.lisTnRedirect(songLink, provider);
     }
 
     /**

@@ -17,16 +17,16 @@ Maven:
 <dependency>
   <groupId>io.audd</groupId>
   <artifactId>audd</artifactId>
-  <version>1.5.21</version>
+  <version>1.6.0</version>
 </dependency>
 ```
 
-Get your API token at [dashboard.audd.io](https://dashboard.audd.io).
+Get your API token at [dashboard.audd.io](https://dashboard.audd.io). The first 300 requests are free.
 
 Gradle (Kotlin DSL):
 
 ```kotlin
-implementation("io.audd:audd:1.5.21")
+implementation("io.audd:audd:1.6.0")
 ```
 
 Java 11+. Modular consumers: `requires io.audd;`.
@@ -61,8 +61,8 @@ try (AudD audd = new AudD("your-api-token")) {
 ```
 
 `recognize(Object)` accepts a URL string, `Path`, `File`, `byte[]`, or
-`InputStream`. The public `"test"` token is capped at 10 requests; get a
-real one at [dashboard.audd.io](https://dashboard.audd.io/).
+`InputStream`. The public `"test"` token works without an account, for up to
+10 requests a day.
 
 ## Authentication
 
@@ -103,7 +103,7 @@ try (AudD audd = new AudD("your-token")) {
     System.out.println("album:        " + r.album());
     System.out.println("released:     " + r.releaseDate());
     System.out.println("label:        " + r.label());
-    System.out.println("timecode:     " + r.timecode());   // hh:mm:ss within the clip
+    System.out.println("timecode:     " + r.timecode());   // where the clip is in the song, e.g. 00:56
     System.out.println("song_link:    " + r.songLink());   // lis.tn page (links into every provider)
 
     // Helpers — driven off songLink, work without any returnMetadata opt-in
@@ -245,10 +245,14 @@ AudD audd = AudD.builder()
     .build();
 ```
 
-Retries are cost-aware: read endpoints retry on 408/429/5xx + connection
-errors; recognition endpoints retry on 5xx and pre-upload connection
-failures only (no replay after a metered upload completed); mutating
-endpoints retry only on pre-upload connection failures.
+`maxRetries` is the number of attempts per call, the first one included. A
+recognition is tried again when no connection could be made, and after a 5xx
+answer: that answer comes after the upload, so each retry sends the audio
+again. With `maxRetries(1)`, every call is sent once. After a timeout, or when
+the connection breaks after the audio was sent, a recognition isn't sent
+again, because the server may already have the audio. Reads, such as
+`streams().list()`, are tried again on 408/429/5xx and connection errors, and
+changes, such as `streams().add(...)`, only when no connection could be made.
 
 An injected `httpClient` keeps its proxy, interceptors and connection pool;
 the SDK sets its read and write timeouts from `standardTimeoutSeconds` and
@@ -292,59 +296,61 @@ Match events arrive two ways. Either AudD POSTs each match to your
 callback URL — parse the body inside your handler:
 
 ```java
-import io.audd.streams.Streams;
+import io.audd.errors.AudDSerializationError;
 import io.audd.models.CallbackEvent;
+import io.audd.streams.Streams;
 
-// Inside your servlet / HTTP-handler:
-try (var in = httpRequest.getInputStream()) {
-    CallbackEvent event = Streams.parseCallback(in);
-    event.match()
-        .map(m -> m.song())   // null when the recognition carried no songs
-        .ifPresent(s -> System.out.println(s.artist() + " — " + s.title()));
-    event.notification().ifPresent(n ->
-        System.out.println("notif: " + n.notificationMessage()));
+static void onCallback(byte[] body) {
+    try {
+        CallbackEvent event = Streams.parseCallback(body);
+        event.match()
+            .map(m -> m.song())   // null when the recognition carried no songs
+            .ifPresent(s -> System.out.println(s.artist() + " — " + s.title()));
+        event.notification().ifPresent(n ->
+            System.out.println("notification: " + n.notificationMessage()));
+    } catch (AudDSerializationError e) {
+        System.err.println("not a callback: " + e.getMessage());
+    }
 }
 ```
 
+Answer `200 OK` to every POST on the callback path, as the handlers below do,
+and log a body you can't read: a callback that gets another status is [put in
+a queue and sent again](https://docs.audd.io/streams#using-callbacks).
+
 `parseCallback` is overloaded for `InputStream`, `byte[]`, and Jackson
 `JsonNode`. The returned `CallbackEvent` has exactly one of `match()` /
-`notification()` populated. A `match` exposes the top match as `song()`
-plus any extra candidates (which may legitimately have a different
-`artist`/`title` — variant catalog releases) as `alternatives()`. `song()`
-is `null` when the server sends a recognition with an empty `results` list.
+`notification()` populated. A match is one play of a song: `song()` is the top
+match, and `alternatives()` can have other candidates for the same play,
+sometimes with a different `artist`/`title`. `song()` is `null` when the
+server sends a recognition with an empty `results` list.
 
 #### Per-framework wiring
 
 **Spring Boot** (`@RestController`):
 
 ```java
-import io.audd.models.CallbackEvent;
-import io.audd.streams.Streams;
+import java.io.IOException;
+import java.io.InputStream;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 public class AudDCallbackController {
     @PostMapping("/audd/callback")
-    public String handle(@RequestBody byte[] body) {
-        CallbackEvent ev = Streams.parseCallback(body);
-        ev.match().ifPresent(m -> { /* persist match */ });
-        ev.notification().ifPresent(n -> { /* log notification */ });
-        return "ok";
+    public void handle(InputStream body) throws IOException {
+        onCallback(body.readAllBytes());
     }
 }
 ```
 
-**Javalin**:
+**Javalin** (7 or later):
 
 ```java
-import io.audd.streams.Streams;
 import io.javalin.Javalin;
 
-Javalin.create().post("/audd/callback", ctx -> {
-    var ev = Streams.parseCallback(ctx.bodyAsBytes());
-    // handle ev as above
-    ctx.result("ok");
-}).start(8080);
+Javalin.create(config ->
+    config.routes.post("/audd/callback", ctx -> onCallback(ctx.bodyAsBytes()))
+).start(8080);
 ```
 
 **Servlet API**:
@@ -354,11 +360,7 @@ Javalin.create().post("/audd/callback", ctx -> {
 public class AudDCallbackServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        try (var in = req.getInputStream()) {
-            var ev = io.audd.streams.Streams.parseCallback(in);
-            // handle ev
-        }
-        resp.setStatus(200);
+        onCallback(req.getInputStream().readAllBytes());
     }
 }
 ```

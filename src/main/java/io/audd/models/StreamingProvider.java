@@ -1,31 +1,39 @@
 package io.audd.models;
 
 /**
- * Streaming services reachable via the lis.tn {@code ?<provider>} redirect
- * helper and (where applicable) via direct URLs in the matching metadata
- * block. See design spec §4.3.
+ * Streaming services reachable via the lis.tn redirect helper and (where
+ * applicable) via direct URLs in the matching metadata block.
  *
  * <p>Use with {@link RecognitionResult#streamingUrl(StreamingProvider)} and
  * {@link EnterpriseMatch#streamingUrl(StreamingProvider)}.
  */
 public enum StreamingProvider {
-    SPOTIFY("spotify"),
-    APPLE_MUSIC("apple_music"),
-    DEEZER("deezer"),
-    NAPSTER("napster"),
-    YOUTUBE("youtube");
+    SPOTIFY("spotify", "spotify"),
+    APPLE_MUSIC("apple_music", "apple"),
+    DEEZER("deezer", "deezer"),
+    /**
+     * @deprecated Napster has shut down: {@code streamingUrl(NAPSTER)} returns
+     *     {@code null}, and {@code streamingUrls()} leaves Napster out.
+     */
+    @Deprecated
+    NAPSTER("napster", null),
+    YOUTUBE("youtube", "youtube");
 
     private final String slug;
+    private final String lisTnKey;
 
-    StreamingProvider(String slug) {
+    StreamingProvider(String slug, String lisTnKey) {
         this.slug = slug;
+        this.lisTnKey = lisTnKey;
     }
 
-    /**
-     * Wire slug used in lis.tn redirect URLs (e.g., {@code "spotify"} appended
-     * as {@code ?spotify}). Stable identifier for forward compatibility.
-     */
+    /** Stable name of the provider, such as {@code "apple_music"}. */
     public String slug() {
         return slug;
+    }
+
+    /** What to add to a lis.tn link to be redirected here; {@code null} when there is no redirect. */
+    String lisTnKey() {
+        return lisTnKey;
     }
 }

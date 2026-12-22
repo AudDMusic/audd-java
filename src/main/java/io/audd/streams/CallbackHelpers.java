@@ -67,7 +67,7 @@ public final class CallbackHelpers {
                 body == null ? "" : body.toString());
         }
 
-        if (body.has("notification")) {
+        if (body.path("notification").isObject()) {
             JsonNode notifNode = body.get("notification");
             StreamCallbackNotification n;
             try {

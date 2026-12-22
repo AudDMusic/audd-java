@@ -29,7 +29,8 @@ public final class RecognitionResult extends ForwardCompatible {
     @JsonProperty("apple_music") public AppleMusicMetadata appleMusic;
     @JsonProperty("spotify") public SpotifyMetadata spotify;
     @JsonProperty("deezer") public DeezerMetadata deezer;
-    @JsonProperty("napster") public NapsterMetadata napster;
+    /** @deprecated Napster has shut down, and the API no longer returns its data. */
+    @Deprecated @JsonProperty("napster") public NapsterMetadata napster;
     @JsonProperty("musicbrainz") public List<MusicBrainzEntry> musicbrainz;
 
     public String timecode() { return timecode; }
@@ -45,7 +46,8 @@ public final class RecognitionResult extends ForwardCompatible {
     public AppleMusicMetadata appleMusic() { return appleMusic; }
     public SpotifyMetadata spotify() { return spotify; }
     public DeezerMetadata deezer() { return deezer; }
-    public NapsterMetadata napster() { return napster; }
+    /** @deprecated Napster has shut down, and the API no longer returns its data. */
+    @Deprecated public NapsterMetadata napster() { return napster; }
     public List<MusicBrainzEntry> musicbrainz() { return musicbrainz; }
 
     @JsonIgnore
@@ -83,9 +85,8 @@ public final class RecognitionResult extends ForwardCompatible {
      *   <li><strong>Direct URL from the metadata block</strong> when the user
      *       requested that provider via {@code return=} (e.g.
      *       {@code apple_music.url}, {@code spotify.external_urls.spotify},
-     *       {@code deezer.link}, {@code napster.href}). Direct = no redirect,
-     *       faster for clients.</li>
-     *   <li><strong>lis.tn redirect</strong> {@code "<songLink>?<provider>"}
+     *       {@code deezer.link}). Direct = no redirect, faster for clients.</li>
+     *   <li><strong>lis.tn redirect</strong>, such as {@code "<songLink>?spotify"},
      *       when {@code songLink} is a lis.tn URL. Works regardless of
      *       whether {@code return=} was set.</li>
      *   <li>{@code null} when neither path resolves (e.g., a YouTube
@@ -101,7 +102,7 @@ public final class RecognitionResult extends ForwardCompatible {
         if (provider == null) throw new IllegalArgumentException("provider is required");
         String direct = directStreamingUrl(provider);
         if (direct != null) return direct;
-        return StreamingUrls.lisTnRedirect(songLink, provider.slug());
+        return StreamingUrls.lisTnRedirect(songLink, provider);
     }
 
     /** Pull a direct URL out of the corresponding metadata block, if present. */
@@ -129,14 +130,6 @@ public final class RecognitionResult extends ForwardCompatible {
             case DEEZER:
                 if (deezer != null && deezer.link != null && !deezer.link.isEmpty()) {
                     return deezer.link;
-                }
-                return null;
-            case NAPSTER:
-                if (napster != null) {
-                    Object href = napster.extras().get("href");
-                    if (href instanceof String && !((String) href).isEmpty()) {
-                        return (String) href;
-                    }
                 }
                 return null;
             case YOUTUBE:

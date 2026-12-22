@@ -108,7 +108,7 @@ public final class AsyncAudD implements AutoCloseable {
                 .thenApply(resp -> {
                     JsonNode body = ResponseDecoder.decodeOrRaise(resp, onDeprecation, false);
                     JsonNode result = body.path("result");
-                    if (result.isMissingNode() || result.isNull()) return null;
+                    if (!result.isObject()) return null;
                     try {
                         RecognitionResult r = MAPPER.treeToValue(result, RecognitionResult.class);
                         r.setRawResponse(result);
@@ -152,6 +152,7 @@ public final class AsyncAudD implements AutoCloseable {
                     List<EnterpriseMatch> out = new ArrayList<>();
                     if (result == null || !result.isArray()) return out;
                     for (JsonNode chunkNode : result) {
+                        if (!chunkNode.isObject()) continue;
                         try {
                             EnterpriseChunkResult chunk = MAPPER.treeToValue(chunkNode, EnterpriseChunkResult.class);
                             if (chunk != null && chunk.songs() != null) {
