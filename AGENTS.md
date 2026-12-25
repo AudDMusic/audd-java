@@ -56,7 +56,7 @@ AUDD_OPENAPI_FIXTURES=../audd-openapi/fixtures mvn -B test -Dtest='*ContractTest
 <dependency>
   <groupId>io.audd</groupId>
   <artifactId>audd</artifactId>
-  <version>1.6.0</version>
+  <version>1.5.21</version>
 </dependency>
 ```
 
