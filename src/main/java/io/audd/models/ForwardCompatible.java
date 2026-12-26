@@ -10,9 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Base class for typed models that round-trip unknown fields. Forward
- * compatibility (design spec §5.2): every typed model exposes both typed
- * fields we know about today AND an {@code extras} map for keys we don't.
+ * Base class for the typed models. Every one of them has typed fields and
+ * an {@code extras} map for the fields outside the typed surface.
  *
  * <p>Also stores the full unparsed JSON tree on {@link #rawResponse()} for
  * users who want zero parsing dependency on us.</p>

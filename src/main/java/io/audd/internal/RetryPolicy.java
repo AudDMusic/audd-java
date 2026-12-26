@@ -17,8 +17,6 @@ import javax.net.ssl.SSLHandshakeException;
 /**
  * Holds retry config and runs retry loops (sync + async) over an HTTP
  * call closure.
- *
- * <p>Mirrors {@code audd-python/src/audd/_retry.py}.
  */
 public final class RetryPolicy {
     private static final int HTTP_REQUEST_TIMEOUT = 408;

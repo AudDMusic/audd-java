@@ -1,7 +1,7 @@
 package io.audd.internal;
 
 /**
- * Cost-aware retry classification. See design spec §7.1.
+ * Cost-aware retry classification.
  *
  * <ul>
  *   <li>READ — idempotent reads (streams.list, streams.getCallbackUrl):

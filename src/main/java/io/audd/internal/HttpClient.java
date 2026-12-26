@@ -66,7 +66,7 @@ public final class HttpClient implements AutoCloseable {
 
     /**
      * Atomically rotate the api_token used for subsequent requests. In-flight
-     * requests continue with the previous token (no abort). Spec §7.10.
+     * requests continue with the previous token (no abort).
      */
     public void setApiToken(String newToken) {
         apiToken.set(newToken);

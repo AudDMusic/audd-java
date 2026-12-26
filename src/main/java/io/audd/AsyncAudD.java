@@ -55,8 +55,7 @@ public final class AsyncAudD implements AutoCloseable {
     /**
      * Build an {@link AsyncAudD} using the {@value AudD#API_TOKEN_ENV_VAR}
      * environment variable. Throws {@link IllegalArgumentException} with a
-     * dashboard-link hint when the variable is unset or empty. See design
-     * spec §7.11.
+     * dashboard-link hint when the variable is unset or empty.
      */
     public static AsyncAudD fromEnvironment() {
         return AudD.builder().buildAsync();

@@ -95,7 +95,7 @@ public final class RecognitionResult extends ForwardCompatible {
      * </ol>
      *
      * <p>{@link StreamingProvider#YOUTUBE} has no metadata-block fallback —
-     * only the lis.tn redirect path applies. See design spec §4.3.
+     * only the lis.tn redirect path applies.
      */
     @JsonIgnore
     public String streamingUrl(StreamingProvider provider) {
@@ -145,7 +145,6 @@ public final class RecognitionResult extends ForwardCompatible {
      * the metadata block carries a direct URL OR the {@code songLink} is a
      * lis.tn URL. Empty map if neither path resolves for any provider.
      * Iteration order is the {@link StreamingProvider} declaration order.
-     * See design spec §4.3.
      */
     @JsonIgnore
     public Map<StreamingProvider, String> streamingUrls() {

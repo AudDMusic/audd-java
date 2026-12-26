@@ -8,7 +8,6 @@ import java.util.Objects;
 /**
  * Inspection event emitted by the SDK request lifecycle when an
  * {@link AudD.Builder#onEvent(java.util.function.Consumer)} hook is registered.
- * See design spec §7.7a.
  *
  * <p>Plain immutable data; never carries the {@code api_token} or request
  * body bytes — observability must not leak credentials. Hook exceptions are

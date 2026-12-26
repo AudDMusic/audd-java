@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * 100 / 1000, unknown codes, generic upstream failures, and HTTP non-2xx
- * responses with non-JSON bodies (design spec §6.6).
+ * responses with non-JSON bodies.
  */
 public final class AudDServerError extends AudDApiError {
     public AudDServerError(int errorCode, String message, int httpStatus, String requestId,

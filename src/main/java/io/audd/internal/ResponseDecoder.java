@@ -11,13 +11,12 @@ import java.util.function.Consumer;
 
 /**
  * Inspect an {@link HttpResponse}, raise typed errors for obvious failures,
- * else return the parsed JSON body.
+ * else return the parsed JSON body:
  *
- * <p>Mirrors {@code audd-python/src/audd/client.py:_decode_or_raise}:
  * <ul>
- *   <li>non-2xx HTTP with non-JSON body → {@code AudDServerError} preserving status (S2)</li>
+ *   <li>non-2xx HTTP with non-JSON body → {@code AudDServerError} preserving status</li>
  *   <li>2xx with non-JSON body → {@code AudDSerializationError}</li>
- *   <li>{@code status=error} with code-51 + result → emit deprecation warning, strip error, fall through (C3)</li>
+ *   <li>{@code status=error} with code-51 + result → emit deprecation warning, strip error, fall through</li>
  *   <li>{@code status=error} otherwise → raise typed exception</li>
  *   <li>{@code status=success} → return body, after a code-51 {@code warning} in it has reached the deprecation hook</li>
  * </ul>
@@ -41,7 +40,7 @@ public final class ResponseDecoder {
                                          boolean customCatalogContext) {
         JsonNode body = resp.jsonBody();
         if (body == null || !body.isObject()) {
-            // S2: non-2xx with non-JSON → AudDServerError preserving status.
+            // Non-2xx with non-JSON → AudDServerError preserving status.
             // 2xx with non-JSON → AudDSerializationError.
             if (resp.httpStatus() >= HTTP_CLIENT_ERROR_FLOOR) {
                 throw new AudDServerError(0,
@@ -52,7 +51,7 @@ public final class ResponseDecoder {
             throw new AudDSerializationError("Unparseable response", resp.rawText());
         }
 
-        // C3: code 51 + a usable `result` → warn and strip, fall through to success.
+        // Code 51 + a usable `result` → warn and strip, fall through to success.
         body = maybeStripCode51(body, onDeprecation);
 
         String status = body.path("status").asText("");

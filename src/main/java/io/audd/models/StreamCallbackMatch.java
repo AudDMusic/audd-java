@@ -7,11 +7,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * One recognition event from a stream callback or longpoll. Carries the top
- * match in {@link #song()}; rare extra candidates live in
- * {@link #alternatives()} (which may have a different artist or title from
- * the top song — variant catalog releases, alternate catalog spellings,
- * near-duplicates of the same fingerprint).
+ * One recognition event from a stream callback or longpoll: one play of a
+ * song. Carries the top match in {@link #song()}; other candidates for the
+ * same play (which may have a different artist or title) are in
+ * {@link #alternatives()}.
  *
  * <p>This is a flat type — {@code radio_id}, {@code timestamp},
  * {@code play_length} sit alongside the matched song(s). The original

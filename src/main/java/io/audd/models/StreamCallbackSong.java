@@ -5,11 +5,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
- * One candidate song in a stream-callback recognition match. Almost every
- * match has exactly one song; multiple candidates only appear when the same
- * audio fingerprint resolves to several near-identical catalog records (and
- * those alternatives may have a different {@code artist} or {@code title} —
- * variant catalog releases, alternate catalog spellings, near-duplicates).
+ * One candidate song in a stream-callback recognition match.
+ * {@link StreamCallbackMatch#song()} is the top match; any others are other
+ * candidates for the same play, and may have a different {@code artist} or
+ * {@code title}.
  */
 public final class StreamCallbackSong extends ForwardCompatible {
     /** Set when the song is from your own catalog: the ID you passed to {@code customCatalog().add}. */

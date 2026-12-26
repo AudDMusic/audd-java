@@ -41,7 +41,7 @@ public final class AudD implements AutoCloseable {
 
     /**
      * Environment variable consulted by {@link #fromEnvironment()} and the
-     * {@link Builder} when {@code apiToken} is null/empty. See design spec §7.11.
+     * {@link Builder} when {@code apiToken} is null/empty.
      */
     public static final String API_TOKEN_ENV_VAR = "AUDD_API_TOKEN";
 
@@ -77,7 +77,7 @@ public final class AudD implements AutoCloseable {
     /**
      * Build an {@link AudD} using the {@value #API_TOKEN_ENV_VAR} environment
      * variable. Throws {@link IllegalArgumentException} with a dashboard-link
-     * hint when the variable is unset or empty. See design spec §7.11.
+     * hint when the variable is unset or empty.
      */
     public static AudD fromEnvironment() {
         return builder().build();
@@ -86,7 +86,7 @@ public final class AudD implements AutoCloseable {
     /**
      * Resolve a token: explicit arg → {@value #API_TOKEN_ENV_VAR} env var →
      * {@link IllegalArgumentException}. The error message points at
-     * https://dashboard.audd.io. See design spec §7.11.
+     * https://dashboard.audd.io.
      */
     static String resolveToken(String explicit) {
         if (explicit != null && !explicit.isEmpty()) return explicit;
@@ -274,7 +274,7 @@ public final class AudD implements AutoCloseable {
 
     public synchronized Advanced advanced() {
         if (advanced == null) {
-            // C2: Advanced uses RECOGNITION policy (find_lyrics is metered).
+            // Advanced uses the RECOGNITION policy (find_lyrics is metered).
             advanced = new Advanced(http, recognitionPolicy, onDeprecation, apiBase);
         }
         return advanced;
@@ -406,7 +406,7 @@ public final class AudD implements AutoCloseable {
          * {@link AudDEvent.Kind#EXCEPTION}) for every {@code recognize} and
          * {@code recognizeEnterprise} call, sync and async. Off by default.
          * Hook exceptions are swallowed at FINE log level so observability
-         * never breaks the request path. Spec §7.7a.
+         * never breaks the request path.
          */
         public Builder onEvent(Consumer<AudDEvent> hook) { this.onEvent = hook; return this; }
         /** Override the default API base URL ({@value AudD#API_BASE_DEFAULT}). For tests. */

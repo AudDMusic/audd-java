@@ -87,7 +87,7 @@ public final class EnterpriseMatch extends ForwardCompatible {
      *
      * <p>Enterprise responses don't carry the per-provider metadata blocks, so
      * only the lis.tn redirect path applies. Returns {@code null} when
-     * {@code songLink} is non-lis.tn (or null/empty). See design spec §4.3.
+     * {@code songLink} is non-lis.tn (or null/empty).
      */
     @JsonIgnore
     public String streamingUrl(StreamingProvider provider) {
@@ -97,7 +97,7 @@ public final class EnterpriseMatch extends ForwardCompatible {
 
     /**
      * All providers with a lis.tn redirect URL available. Empty map for
-     * non-lis.tn (or absent) song_link. See design spec §4.3.
+     * non-lis.tn (or absent) song_link.
      */
     @JsonIgnore
     public Map<StreamingProvider, String> streamingUrls() {

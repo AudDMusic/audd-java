@@ -10,9 +10,7 @@ import java.io.IOException;
  * from {@link #open()} — the caller passes the URL via the {@code url=...}
  * form field instead.
  *
- * <p>See design spec §7.1 "retry-safe source handling" — every SDK
- * implements {@code prepare_source} as a re-opener that yields fresh
- * request bodies on each retry attempt.</p>
+ * <p>So each attempt gets a fresh request body.</p>
  */
 @FunctionalInterface
 public interface SourceReopener {
