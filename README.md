@@ -17,7 +17,7 @@ Maven:
 <dependency>
   <groupId>io.audd</groupId>
   <artifactId>audd</artifactId>
-  <version>1.5.21</version>
+  <version>1.6.0</version>
 </dependency>
 ```
 
@@ -26,7 +26,7 @@ Get your API token at [dashboard.audd.io](https://dashboard.audd.io). The first 
 Gradle (Kotlin DSL):
 
 ```kotlin
-implementation("io.audd:audd:1.5.21")
+implementation("io.audd:audd:1.6.0")
 ```
 
 Java 11+. Modular consumers: `requires io.audd;`.
@@ -252,10 +252,9 @@ AudD audd = AudD.builder()
 `maxRetries` is the number of attempts per call, the first one included. A
 recognition is tried again when no connection could be made, and after a 5xx
 answer: that answer comes after the upload, so each retry sends the audio
-again. With `maxRetries(1)`, the SDK makes one attempt per call. After a
-timeout, a recognition isn't sent again, because the server may already have
-the audio. If a connection that was kept open from an earlier call breaks
-before the answer, OkHttp itself sends the request once more. Reads, such as
+again. With `maxRetries(1)`, every call is sent once. After a timeout, or when
+the connection breaks after the audio was sent, a recognition isn't sent
+again, because the server may already have the audio. Reads, such as
 `streams().list()`, are tried again on 408/429/5xx and connection errors, and
 changes, such as `streams().add(...)`, only when no connection could be made.
 
