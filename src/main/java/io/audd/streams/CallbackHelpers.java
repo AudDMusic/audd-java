@@ -27,6 +27,8 @@ import java.util.Map;
 public final class CallbackHelpers {
 
     private static final int LONGPOLL_CATEGORY_LEN = 9;
+    /** The most that is read of a callback's body, in bytes. A callback is much smaller. */
+    private static final int MAX_CALLBACK_BODY_BYTES = 1024 * 1024;
     private static final ObjectMapper MAPPER = Json.mapper();
 
     private CallbackHelpers() {}
@@ -113,8 +115,10 @@ public final class CallbackHelpers {
 
     /**
      * Parse a callback POST body from an {@link InputStream}. Reads the
-     * stream to EOF; does NOT close it (the caller owns the stream). Use
-     * this overload from your servlet/HTTP-handler code:
+     * stream to EOF, but at most 1 MiB: a larger body is an
+     * {@link AudDSerializationError}, and isn't read further. Does NOT close
+     * the stream (the caller owns it). Use this overload from your
+     * servlet/HTTP-handler code:
      *
      * <pre>{@code
      * try (InputStream in = httpRequest.getInputStream()) {
@@ -129,9 +133,12 @@ public final class CallbackHelpers {
         }
         byte[] bytes;
         try {
-            bytes = body.readAllBytes();
+            bytes = body.readNBytes(MAX_CALLBACK_BODY_BYTES + 1);
         } catch (IOException e) {
             throw new AudDSerializationError("failed to read callback body: " + e.getMessage(), "");
+        }
+        if (bytes.length > MAX_CALLBACK_BODY_BYTES) {
+            throw new AudDSerializationError("callback body is larger than 1 MiB", "");
         }
         return parseCallback(bytes);
     }
