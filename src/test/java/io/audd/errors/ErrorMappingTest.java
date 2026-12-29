@@ -57,6 +57,18 @@ class ErrorMappingTest {
     }
 
     @Test
+    void code612_mapsToInvalidRequest() throws Exception {
+        JsonNode body = M.readTree("{\"status\":\"error\",\"error\":{\"error_code\":612,\"error_message\":\"at most 92 days\"}}");
+        assertThat(ErrorMapping.buildFromErrorBody(body, 200, null, false)).isInstanceOf(AudDInvalidRequestError.class);
+    }
+
+    @Test
+    void code613_mapsToRateLimit() throws Exception {
+        JsonNode body = M.readTree("{\"status\":\"error\",\"error\":{\"error_code\":613,\"error_message\":\"at most 10 a minute\"}}");
+        assertThat(ErrorMapping.buildFromErrorBody(body, 200, null, false)).isInstanceOf(AudDRateLimitError.class);
+    }
+
+    @Test
     void code610_mapsToStreamLimit() throws Exception {
         JsonNode body = M.readTree("{\"status\":\"error\",\"error\":{\"error_code\":610,\"error_message\":\"slots\"}}");
         assertThat(ErrorMapping.buildFromErrorBody(body, 200, null, false)).isInstanceOf(AudDStreamLimitError.class);

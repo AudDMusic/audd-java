@@ -4,7 +4,8 @@ package io.audd.internal;
  * Cost-aware retry classification.
  *
  * <ul>
- *   <li>READ — idempotent reads (streams.list, streams.getCallbackUrl):
+ *   <li>READ — idempotent reads (streams.list, streams.getCallbackUrl,
+ *       streams.plays, playsPage, report, reportFile):
  *       retry on 408/429/5xx + any connection error.</li>
  *   <li>RECOGNITION — recognize / recognizeEnterprise / advanced.findLyrics:
  *       retry on pre-upload connection failures + 5xx. DO NOT retry on

@@ -22,10 +22,10 @@ public final class ErrorMapping {
             case 902: return AudDQuotaError.class;
             case 904: case 905: return AudDSubscriptionError.class;
             case 50: case 51: case 600: case 601: case 602:
-            case 700: case 701: case 702: case 906: return AudDInvalidRequestError.class;
+            case 612: case 700: case 701: case 702: case 906: return AudDInvalidRequestError.class;
             case 300: case 400: case 500: return AudDInvalidAudioError.class;
             case 610: return AudDStreamLimitError.class;
-            case 611: return AudDRateLimitError.class;
+            case 611: case 613: return AudDRateLimitError.class;
             case 907: return AudDNotReleasedError.class;
             case 19: case 31337: return AudDBlockedError.class;
             case 20: return AudDNeedsUpdateError.class;

@@ -218,6 +218,29 @@ class EnterpriseLenientParseTest {
     }
 
     @Test
+    void artist_asArray_unwrapsOneValueAndDegradesTheRestToNull() throws Exception {
+        assertThat(firstSong("{\"artist\":[\"x\"]}").artist()).isEqualTo("x");
+        assertThat(firstSong("{\"artist\":[5]}").artist()).isEqualTo("5");
+        for (String array : new String[] {"[\"x\",\"y\"]", "[null,null]", "[[\"x\",\"y\"]]", "[]"}) {
+            EnterpriseMatch m = firstSong("{\"artist\":" + array + ",\"title\":\"y\"}");
+            assertThat(m.artist()).as(array).isNull();
+            assertThat(m.title()).as(array).isEqualTo("y");
+        }
+    }
+
+    @Test
+    void providerBlock_asArray_unwrapsOneObjectAndDegradesTheRestToNull() throws Exception {
+        RecognitionResult one = M.readValue("{\"spotify\":[{\"id\":\"abc\"}],\"title\":\"t\"}", RecognitionResult.class);
+        assertThat(one.spotify().id).isEqualTo("abc");
+        assertThat(one.title()).isEqualTo("t");
+        for (String array : new String[] {"[{\"id\":\"abc\"},{\"id\":\"def\"}]", "[1,2]", "[[1]]", "[[{\"id\":\"abc\"}]]", "[]"}) {
+            RecognitionResult r = M.readValue("{\"spotify\":" + array + ",\"title\":\"t\"}", RecognitionResult.class);
+            assertThat(r.spotify()).as(array).isNull();
+            assertThat(r.title()).as(array).isEqualTo("t");
+        }
+    }
+
+    @Test
     void deezerId_asNumericStringOrFloat_coercesToLong() throws Exception {
         // DeezerMetadata.id (Long field).
         RecognitionResult r = M.readValue("{\"deezer\":{\"id\":\"99\"}}", RecognitionResult.class);

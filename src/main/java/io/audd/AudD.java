@@ -382,7 +382,9 @@ public final class AudD implements AutoCloseable {
         /**
          * Read and write timeout, in seconds, for requests to {@code api.audd.io}
          * (default {@value HttpClient#DEFAULT_READ_TIMEOUT_S}). Longpoll requests
-         * get their own read timeout, sized to the longpoll timeout.
+         * get their own read timeout, sized to the longpoll timeout. The read
+         * timeout is at least 90 seconds for the stored plays of streams, and
+         * at least 150 for airplay reports: the server can need that long.
          */
         public Builder standardTimeoutSeconds(long s) { this.standardTimeoutSeconds = s; return this; }
         /**
@@ -395,8 +397,9 @@ public final class AudD implements AutoCloseable {
          * interceptors, TLS settings, connection pool). The SDK keeps all of
          * its settings except the read and write timeouts, which come from
          * {@link #standardTimeoutSeconds(long)} and
-         * {@link #enterpriseTimeoutSeconds(long)}. Closing the SDK client
-         * leaves the injected client running.
+         * {@link #enterpriseTimeoutSeconds(long)}. Its call timeout doesn't
+         * apply to stored plays and airplay reports, which can take longer.
+         * Closing the SDK client leaves the injected client running.
          */
         public Builder httpClient(OkHttpClient client) { this.httpClient = client; return this; }
         public Builder onDeprecation(Consumer<String> callback) { this.onDeprecation = callback; return this; }

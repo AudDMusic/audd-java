@@ -11,13 +11,20 @@ import io.audd.internal.ResponseDecoder;
 import io.audd.internal.RetryPolicy;
 import io.audd.models.CallbackEvent;
 import io.audd.models.Stream;
+import io.audd.models.StreamPlay;
+import io.audd.models.StreamPlaysPage;
+import io.audd.models.StreamReportFile;
+import io.audd.models.StreamReportRow;
 
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -146,6 +153,81 @@ public final class AsyncStreams {
         });
     }
 
+    /** All the plays of all your streams in the last 24 hours, see {@link #plays(PlaysOptions, Consumer)}. */
+    public CompletableFuture<Void> plays(Consumer<? super StreamPlay> consumer) {
+        return plays(PlaysOptions.defaults(), consumer);
+    }
+
+    /**
+     * All the plays of your streams in a time range: {@code consumer} gets
+     * them one after another.
+     *
+     * <pre>{@code
+     * audd.streams()
+     *     .plays(options, play -> System.out.println(play.timestamp() + " " + play.song().title()))
+     *     .thenRun(() -> System.out.println("That's all."));
+     * }</pre>
+     *
+     * <p>The future ends after the last play. The next page is requested when
+     * {@code consumer} has had all the plays of the page before. After an
+     * error, also one from {@code consumer}, the future fails with it, and
+     * nothing more is requested; the same if you cancel the future. For the
+     * time range and what is stored, see {@link Streams#plays(PlaysOptions)}.</p>
+     *
+     * @throws IllegalArgumentException if the time range is longer than 100
+     *     years. For all plays until now, leave out {@code to}.
+     */
+    public CompletableFuture<Void> plays(PlaysOptions opts, Consumer<? super StreamPlay> consumer) {
+        Objects.requireNonNull(consumer, "consumer");
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        readPlays(StreamHistory.playsRequests(opts, Instant.now()), consumer, done);
+        return done;
+    }
+
+    private void readPlays(Deque<Map<String, String>> requests, Consumer<? super StreamPlay> consumer,
+                           CompletableFuture<Void> done) {
+        if (requests.isEmpty()) {
+            done.complete(null);
+            return;
+        }
+        Map<String, String> request = requests.removeFirst();
+        playsPage(request).thenAccept(page -> {
+            for (StreamPlay play : page.plays()) {
+                if (done.isDone()) return; // cancelled
+                consumer.accept(play);
+            }
+            StreamHistory.addNextPage(requests, page, request);
+            if (!done.isDone()) readPlays(requests, consumer, done);
+        }).exceptionally(error -> {
+            done.completeExceptionally(error);
+            return null;
+        });
+    }
+
+    /** Async variant of {@link Streams#playsPage}. */
+    public CompletableFuture<StreamPlaysPage> playsPage(PlaysPageOptions opts) {
+        return playsPage(StreamHistory.playsPageFields(opts));
+    }
+
+    private CompletableFuture<StreamPlaysPage> playsPage(Map<String, String> data) {
+        return postAndWait("getStreamPlays", data, StreamHistory.PLAYS_WAIT_MS)
+                .thenApply(StreamHistory::parsePlaysPage);
+    }
+
+    /** Async variant of {@link Streams#report}. */
+    public CompletableFuture<List<StreamReportRow>> report(ReportOptions opts) {
+        return postAndWait("getStreamReport", StreamHistory.reportFields(opts), StreamHistory.REPORT_WAIT_MS)
+                .thenApply(StreamHistory::parseReport);
+    }
+
+    /** Async variant of {@link Streams#reportFile}. */
+    public CompletableFuture<StreamReportFile> reportFile(ReportOptions opts, String format) {
+        Map<String, String> data = StreamHistory.reportFileFields(opts, format);
+        return readPolicy
+                .runAsync(() -> http.postForFileAsync(apiBase + "/getStreamReport/", data, StreamHistory.REPORT_WAIT_MS))
+                .thenApply(resp -> StreamHistory.parseReportFile(resp, format, onDeprecation));
+    }
+
     /**
      * Async preflight, then construct a {@link LongpollPoll}. The returned
      * future completes with a poll that the caller drives via
@@ -213,6 +295,12 @@ public final class AsyncStreams {
 
     private CompletableFuture<JsonNode> post(String path, Map<String, String> data, RetryPolicy policy) {
         return policy.runAsync(() -> http.postFormAsync(apiBase + "/" + path + "/", data, null))
+                .thenApply(resp -> ResponseDecoder.decodeOrRaise(resp, onDeprecation, false));
+    }
+
+    /** A read that the server may need some time for. */
+    private CompletableFuture<JsonNode> postAndWait(String path, Map<String, String> data, long waitMs) {
+        return readPolicy.runAsync(() -> http.postAndWaitAsync(apiBase + "/" + path + "/", data, waitMs))
                 .thenApply(resp -> ResponseDecoder.decodeOrRaise(resp, onDeprecation, false));
     }
 }

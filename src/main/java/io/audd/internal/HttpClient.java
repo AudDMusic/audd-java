@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
@@ -103,20 +104,38 @@ public final class HttpClient implements AutoCloseable {
     /** Async variant of {@link #postForm(String, Map, RequestBody, Long)}. */
     public CompletableFuture<HttpResponse> postFormAsync(String url, Map<String, String> fields, RequestBody fileBody,
                                                          Long timeoutMs) {
-        CompletableFuture<HttpResponse> future = new CompletableFuture<>();
-        try {
-            Request req = buildPostRequest(url, fields, fileBody);
-            newCall(req, timeoutMs).enqueue(new Callback() {
-                @Override public void onFailure(Call call, IOException e) { future.completeExceptionally(e); }
-                @Override public void onResponse(Call call, Response response) {
-                    try (Response r = response) { future.complete(wrap(r)); }
-                    catch (Throwable t) { future.completeExceptionally(t); }
-                }
-            });
-        } catch (Throwable t) {
-            future.completeExceptionally(t);
+        return enqueue(() -> newCall(buildPostRequest(url, fields, fileBody), timeoutMs), this::wrap);
+    }
+
+    /**
+     * POST a form that the server may need some time to answer. Waits
+     * {@code waitMs} for the answer, or longer if the client's own read
+     * timeout is longer. A limit for whole requests, which an injected client
+     * can have, doesn't apply here.
+     */
+    public HttpResponse postAndWait(String url, Map<String, String> fields, long waitMs) throws IOException {
+        return execute(newCallThatWaits(url, fields, waitMs));
+    }
+
+    /** Async variant of {@link #postAndWait}. */
+    public CompletableFuture<HttpResponse> postAndWaitAsync(String url, Map<String, String> fields, long waitMs) {
+        return enqueue(() -> newCallThatWaits(url, fields, waitMs), this::wrap);
+    }
+
+    /**
+     * {@link #postAndWait} for an answer that is a file, see
+     * {@link HttpResponse#content()}. JSON, a web page, and an answer without
+     * a content type are no files, and are wrapped like any other response.
+     */
+    public HttpResponse postForFile(String url, Map<String, String> fields, long waitMs) throws IOException {
+        try (Response res = newCallThatWaits(url, fields, waitMs).execute()) {
+            return wrapFile(res);
         }
-        return future;
+    }
+
+    /** Async variant of {@link #postForFile}. */
+    public CompletableFuture<HttpResponse> postForFileAsync(String url, Map<String, String> fields, long waitMs) {
+        return enqueue(() -> newCallThatWaits(url, fields, waitMs), this::wrapFile);
     }
 
     /** GET with query params. {@code api_token} is added unless already present. */
@@ -128,20 +147,7 @@ public final class HttpClient implements AutoCloseable {
     }
 
     public CompletableFuture<HttpResponse> getAsync(String url, Map<String, String> params) {
-        CompletableFuture<HttpResponse> future = new CompletableFuture<>();
-        try {
-            Request req = buildGetRequest(url, params);
-            http.newCall(req).enqueue(new Callback() {
-                @Override public void onFailure(Call call, IOException e) { future.completeExceptionally(e); }
-                @Override public void onResponse(Call call, Response response) {
-                    try (Response r = response) { future.complete(wrap(r)); }
-                    catch (Throwable t) { future.completeExceptionally(t); }
-                }
-            });
-        } catch (Throwable t) {
-            future.completeExceptionally(t);
-        }
-        return future;
+        return enqueue(() -> http.newCall(buildGetRequest(url, params)), this::wrap);
     }
 
     /**
@@ -174,11 +180,40 @@ public final class HttpClient implements AutoCloseable {
             cb -> cb.readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)).newCall(req);
     }
 
-    /** Execute a call made by {@link #newGetWithoutToken} and wrap its response. */
+    /** Execute a prepared call, for example one made by {@link #newGetWithoutToken}, and wrap its response. */
     public HttpResponse execute(Call call) throws IOException {
         try (Response res = call.execute()) {
             return wrap(res);
         }
+    }
+
+    private static CompletableFuture<HttpResponse> enqueue(Supplier<Call> newCall, Wrapper wrapper) {
+        CompletableFuture<HttpResponse> future = new CompletableFuture<>();
+        try {
+            newCall.get().enqueue(new Callback() {
+                @Override public void onFailure(Call call, IOException e) { future.completeExceptionally(e); }
+                @Override public void onResponse(Call call, Response response) {
+                    try (Response r = response) { future.complete(wrapper.wrap(r)); }
+                    catch (Throwable t) { future.completeExceptionally(t); }
+                }
+            });
+        } catch (Throwable t) {
+            future.completeExceptionally(t);
+        }
+        return future;
+    }
+
+    private interface Wrapper {
+        HttpResponse wrap(Response res) throws IOException;
+    }
+
+    private Call newCallThatWaits(String url, Map<String, String> fields, long waitMs) {
+        long own = http.readTimeoutMillis(); // 0 is no timeout
+        return http.newBuilder()
+                .readTimeout(own == 0 ? 0 : Math.max(own, waitMs), TimeUnit.MILLISECONDS)
+                .callTimeout(0, TimeUnit.MILLISECONDS)
+                .build()
+                .newCall(buildPostRequest(url, fields, null));
     }
 
     private Call newCall(Request req, Long timeoutMs) {
@@ -286,6 +321,13 @@ public final class HttpClient implements AutoCloseable {
         String requestId = res.header("X-Request-Id");
         if (requestId == null) requestId = res.header("x-request-id");
         return new HttpResponse(body, res.code(), requestId, text);
+    }
+
+    private HttpResponse wrapFile(Response res) throws IOException {
+        ResponseBody body = res.body();
+        MediaType type = body == null ? null : body.contentType();
+        if (type == null || "json".equals(type.subtype()) || "html".equals(type.subtype())) return wrap(res);
+        return new HttpResponse(res.code(), res.header("X-Request-Id"), body.bytes(), res.header("Content-Disposition", ""));
     }
 
     @Override

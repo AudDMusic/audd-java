@@ -13,14 +13,22 @@ import io.audd.internal.ResponseDecoder;
 import io.audd.internal.RetryPolicy;
 import io.audd.models.CallbackEvent;
 import io.audd.models.Stream;
+import io.audd.models.StreamPlay;
+import io.audd.models.StreamPlaysPage;
+import io.audd.models.StreamReportFile;
+import io.audd.models.StreamReportRow;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -186,6 +194,107 @@ public final class Streams {
         return out;
     }
 
+    /** All the plays of all your streams in the last 24 hours, see {@link #plays(PlaysOptions)}. */
+    public Iterable<StreamPlay> plays() {
+        return plays(PlaysOptions.defaults());
+    }
+
+    /**
+     * All the plays of your streams in a time range, one after another. AudD
+     * stores the plays of all streams for 13 months, if the account has a
+     * callback URL (the first ones are from December 19, 2026).
+     *
+     * <pre>{@code
+     * Instant start = ZonedDateTime.of(2026, 12, 20, 0, 0, 0, 0, ZoneId.of("Europe/Berlin")).toInstant();
+     * PlaysOptions day = PlaysOptions.builder()
+     *     .radioIds(7)
+     *     .from(start)
+     *     .to(start.plus(1, ChronoUnit.DAYS))
+     *     .build();
+     * for (StreamPlay play : audd.streams().plays(day)) {
+     *     System.out.println(play.timestamp() + " " + play.song().title());
+     * }
+     * }</pre>
+     *
+     * <p>The plays are requested page by page while the loop runs. That's why
+     * errors come out of the loop, as the same exceptions as from the other
+     * methods here. Another loop over the same {@code Iterable} starts from
+     * the beginning, with new requests.</p>
+     *
+     * @throws IllegalArgumentException if the time range is longer than 100
+     *     years. For all plays until now, leave out {@code to}.
+     */
+    public Iterable<StreamPlay> plays(PlaysOptions opts) {
+        StreamHistory.playsRequests(opts, Instant.now()); // refuses a wrong time range here, before the loop
+        return () -> new PlaysIterator(StreamHistory.playsRequests(opts, Instant.now()));
+    }
+
+    /**
+     * One page of the plays of your streams, for example for a web page with
+     * a "Next" button. {@link #plays(PlaysOptions)} gets all the pages.
+     */
+    public StreamPlaysPage playsPage(PlaysPageOptions opts) {
+        return playsPage(StreamHistory.playsPageFields(opts));
+    }
+
+    private StreamPlaysPage playsPage(Map<String, String> data) {
+        return StreamHistory.parsePlaysPage(postAndWait("getStreamPlays", data, StreamHistory.PLAYS_WAIT_MS));
+    }
+
+    /** How often each song was played: a row for each stream, song and day, or as you group them. */
+    public List<StreamReportRow> report(ReportOptions opts) {
+        return StreamHistory.parseReport(
+            postAndWait("getStreamReport", StreamHistory.reportFields(opts), StreamHistory.REPORT_WAIT_MS));
+    }
+
+    /**
+     * The same report as {@link #report} as a CSV or Excel file:
+     *
+     * <pre>{@code
+     * StreamReportFile file = audd.streams().reportFile(options, "xlsx");
+     * Files.write(Path.of(file.filename()), file.content());
+     * }</pre>
+     *
+     * @param format {@code "csv"} or {@code "xlsx"}
+     */
+    public StreamReportFile reportFile(ReportOptions opts, String format) {
+        Map<String, String> data = StreamHistory.reportFileFields(opts, format);
+        HttpResponse resp = send(readPolicy,
+            () -> http.postForFile(apiBase + "/getStreamReport/", data, StreamHistory.REPORT_WAIT_MS));
+        return StreamHistory.parseReportFile(resp, format, onDeprecation);
+    }
+
+    /** Goes through all the plays, and requests the next page when it's needed. */
+    private final class PlaysIterator implements Iterator<StreamPlay> {
+        /** The next request of each part of the time range that isn't done. */
+        private final Deque<Map<String, String>> requests;
+        private Iterator<StreamPlay> page = Collections.emptyIterator();
+
+        PlaysIterator(Deque<Map<String, String>> requests) { this.requests = requests; }
+
+        @Override
+        public boolean hasNext() {
+            while (!page.hasNext() && !requests.isEmpty()) {
+                Map<String, String> request = requests.removeFirst();
+                try {
+                    StreamPlaysPage next = playsPage(request);
+                    StreamHistory.addNextPage(requests, next, request);
+                    page = next.plays().iterator();
+                } catch (RuntimeException e) {
+                    requests.clear(); // an error is the end
+                    throw e;
+                }
+            }
+            return page.hasNext();
+        }
+
+        @Override
+        public StreamPlay next() {
+            if (!hasNext()) throw new NoSuchElementException();
+            return page.next();
+        }
+    }
+
     /**
      * Long-poll for events on a category. Returns a {@link LongpollPoll}
      * which the caller drives by registering callbacks and calling
@@ -248,12 +357,21 @@ public final class Streams {
     }
 
     private JsonNode post(String path, Map<String, String> data, RetryPolicy policy) {
-        HttpResponse resp;
+        HttpResponse resp = send(policy, () -> http.postForm(apiBase + "/" + path + "/", data, null));
+        return ResponseDecoder.decodeOrRaise(resp, onDeprecation, false);
+    }
+
+    /** A read that the server may need some time for. */
+    private JsonNode postAndWait(String path, Map<String, String> data, long waitMs) {
+        HttpResponse resp = send(readPolicy, () -> http.postAndWait(apiBase + "/" + path + "/", data, waitMs));
+        return ResponseDecoder.decodeOrRaise(resp, onDeprecation, false);
+    }
+
+    private static HttpResponse send(RetryPolicy policy, RetryPolicy.SyncCall call) {
         try {
-            resp = policy.runSync(() -> http.postForm(apiBase + "/" + path + "/", data, null));
+            return policy.runSync(call);
         } catch (IOException e) {
             throw new AudDConnectionError(e.getMessage() == null ? "connection error" : e.getMessage(), e);
         }
-        return ResponseDecoder.decodeOrRaise(resp, onDeprecation, false);
     }
 }

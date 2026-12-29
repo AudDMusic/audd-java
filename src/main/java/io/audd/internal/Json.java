@@ -10,9 +10,12 @@ import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.deser.BeanDeserializerBase;
 import com.fasterxml.jackson.databind.deser.BeanDeserializerModifier;
 import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
+import com.fasterxml.jackson.databind.deser.std.DelegatingDeserializer;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 
 import java.io.IOException;
@@ -107,6 +110,9 @@ public final class Json {
                 if (isGuardedScalar(handled)) {
                     return new ScalarShapeGuardDeserializer(deserializer);
                 }
+                if (handled == String.class || deserializer instanceof BeanDeserializerBase) {
+                    return new SingleValueGuardDeserializer(deserializer);
+                }
                 return deserializer;
             }
         });
@@ -152,6 +158,34 @@ public final class Json {
         @Override
         public Object getNullValue(DeserializationContext ctxt) throws com.fasterxml.jackson.databind.JsonMappingException {
             return delegate.getNullValue(ctxt);
+        }
+    }
+
+    /**
+     * For a text or a model that arrives as an array: a single value in it is
+     * unwrapped, and any other array yields {@code null}. Jackson reports more
+     * than one value with an exception that never reaches the problem handler.
+     */
+    private static final class SingleValueGuardDeserializer extends DelegatingDeserializer {
+        private static final long serialVersionUID = 1L;
+
+        SingleValueGuardDeserializer(JsonDeserializer<?> delegate) {
+            super(delegate);
+        }
+
+        @Override
+        protected JsonDeserializer<?> newDelegatingInstance(JsonDeserializer<?> delegate) {
+            return new SingleValueGuardDeserializer(delegate);
+        }
+
+        @Override
+        public Object deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+            if (p.currentToken() != JsonToken.START_ARRAY) return super.deserialize(p, ctxt);
+            JsonNode array = ctxt.readTree(p);
+            if (array.size() != 1 || array.get(0).isArray()) return null;
+            JsonParser value = array.get(0).traverse(p.getCodec());
+            value.nextToken();
+            return super.deserialize(value, ctxt);
         }
     }
 

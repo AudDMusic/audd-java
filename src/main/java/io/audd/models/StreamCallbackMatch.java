@@ -17,7 +17,7 @@ import java.util.List;
  * server payload's {@code result.results[]} array becomes
  * {@code [song] + alternatives}.</p>
  */
-public final class StreamCallbackMatch extends ForwardCompatible {
+public class StreamCallbackMatch extends ForwardCompatible {
     @JsonProperty("radio_id") public Long radioId;
     @JsonProperty("timestamp") public String timestamp;
     @JsonProperty("play_length") public Integer playLength;

@@ -7,7 +7,7 @@ This repository is the official Java SDK for the AudD music recognition API, pub
 - `src/main/java/io/audd/AudD.java`, `AsyncAudD.java`: the blocking and `CompletableFuture` clients
 - `AudDOptions.java`, `RecognizeOptions.java`, `EnterpriseOptions.java`: client and per-call options (builders)
 - `models/`: response models; `errors/`: `AudDException` and its `AudD*Error` subclasses, `ErrorMapping.java`
-- `streams/`, `customcatalog/`, `advanced/`: streams and longpoll, custom catalog, the `advanced` namespace
+- `streams/`, `customcatalog/`, `advanced/`: streams, stored plays and airplay reports (`StreamHistory.java`), longpoll; custom catalog; the `advanced` namespace
 - `internal/`: transport (OkHttp), JSON mapping (`Json.java`, `ResponseDecoder.java`), retries (`RetryClass.java`, `RetryPolicy.java`), `UserAgent.java` (`SDK_VERSION`)
 - `src/main/java/module-info.java`: the JPMS module
 - `src/test/java/io/audd/`: JUnit 5 tests; HTTP goes to OkHttp's `MockWebServer`
@@ -45,7 +45,7 @@ AUDD_OPENAPI_FIXTURES=../audd-openapi/fixtures mvn -B test -Dtest='*ContractTest
 - `recognize()` returns `null` when the request succeeded and no song matched. That is not an error.
 - Class names use `AudD` casing (`AudD`, `AsyncAudD`, `AudDException`, `AudDApiError`, `AudDEvent`), never `Audd`.
 - The code compiles for Java 11 (`maven-compiler-plugin` source and target 11) and keeps `module-info.java` valid.
-- Models keep `extras()` for server fields outside the typed surface; `RecognizeOptions` and `EnterpriseOptions` take `extraParameters`.
+- Models keep `extras()` for server fields outside the typed surface; `RecognizeOptions`, `EnterpriseOptions` and the options in `streams/` take `extraParameters`.
 - Retries are cost-aware (README, Configuration): recognition retries on 5xx and on connection failures before the upload, and `customcatalog` `add` is never retried automatically.
 - README.md is the full reference. Update it when the public API changes.
 - The version is in `pom.xml` and `internal/UserAgent.java`. Pushing a `v*` tag runs `.github/workflows/release.yml`, which publishes to Maven Central. Don't tag or publish unless asked.

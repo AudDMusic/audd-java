@@ -9,6 +9,7 @@ import io.audd.models.CallbackEvent;
 import io.audd.models.StreamCallbackMatch;
 import io.audd.models.StreamCallbackNotification;
 import io.audd.models.StreamCallbackSong;
+import io.audd.models.StreamPlay;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -83,14 +84,14 @@ public final class CallbackHelpers {
         }
 
         if (body.has("result")) {
-            return CallbackEvent.ofMatch(parseMatch(body.get("result"), body));
+            return CallbackEvent.ofMatch(parseMatch(body.get("result"), body, StreamCallbackMatch.class));
         }
 
         // Some callbacks (and longpoll responses) come without an outer
         // `result` wrapper — the match fields sit at the top level. Detect
         // by presence of the `results` array.
         if (body.has("results") && body.get("results").isArray()) {
-            return CallbackEvent.ofMatch(parseMatch(body, body));
+            return CallbackEvent.ofMatch(parseMatch(body, body, StreamCallbackMatch.class));
         }
 
         throw new AudDSerializationError(
@@ -143,19 +144,26 @@ public final class CallbackHelpers {
         return parseCallback(bytes);
     }
 
+    /** Decode a stored play: it has the form of a callback's {@code result} block. */
+    static StreamPlay parsePlay(JsonNode play) {
+        StreamPlay parsed = parseMatch(play, play, StreamPlay.class);
+        if (parsed.song() == null) parsed.setSong(new StreamCallbackSong());
+        return parsed;
+    }
+
     /**
      * Decode a {@code result} block into a typed match. Entries of
      * {@code results} that are not song objects are skipped; with no songs
      * left, {@link StreamCallbackMatch#song()} is {@code null}.
      */
-    private static StreamCallbackMatch parseMatch(JsonNode resultNode, JsonNode fullBody) {
+    private static <M extends StreamCallbackMatch> M parseMatch(JsonNode resultNode, JsonNode fullBody, Class<M> type) {
         if (resultNode == null || !resultNode.isObject()) {
             throw new AudDSerializationError(
                 "callback result is not an object", fullBody.toString());
         }
-        StreamCallbackMatch m;
+        M m;
         try {
-            m = MAPPER.treeToValue(resultNode, StreamCallbackMatch.class);
+            m = MAPPER.treeToValue(resultNode, type);
         } catch (Exception e) {
             throw new AudDSerializationError("callback result: " + e.getMessage(), fullBody.toString());
         }
