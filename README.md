@@ -17,7 +17,7 @@ Maven:
 <dependency>
   <groupId>io.audd</groupId>
   <artifactId>audd</artifactId>
-  <version>1.5.21</version>
+  <version>1.6.0</version>
 </dependency>
 ```
 
@@ -26,7 +26,7 @@ Get your API token at [dashboard.audd.io](https://dashboard.audd.io). The first 
 Gradle (Kotlin DSL):
 
 ```kotlin
-implementation("io.audd:audd:1.5.21")
+implementation("io.audd:audd:1.6.0")
 ```
 
 Java 11+. Modular consumers: `requires io.audd;`.
@@ -193,9 +193,9 @@ AudDException
 │   ├── AudDQuotaError                 (902)
 │   ├── AudDSubscriptionError          (904, 905)
 │   │   └── AudDCustomCatalogAccessError
-│   ├── AudDInvalidRequestError        (50, 51, 600/601/602, 700/701/702, 906)
+│   ├── AudDInvalidRequestError        (50, 51, 600/601/602, 612, 700/701/702, 906)
 │   ├── AudDInvalidAudioError          (300, 400, 500)
-│   ├── AudDRateLimitError             (611)
+│   ├── AudDRateLimitError             (611, 613)
 │   ├── AudDStreamLimitError           (610)
 │   ├── AudDNotReleasedError           (907)
 │   ├── AudDBlockedError               (19, 31337)
@@ -252,18 +252,18 @@ AudD audd = AudD.builder()
 `maxRetries` is the number of attempts per call, the first one included. A
 recognition is tried again when no connection could be made, and after a 5xx
 answer: that answer comes after the upload, so each retry sends the audio
-again. With `maxRetries(1)`, the SDK makes one attempt per call. After a
-timeout, a recognition isn't sent again, because the server may already have
-the audio. If a connection that was kept open from an earlier call breaks
-before the answer, OkHttp itself sends the request once more. Reads, such as
+again. With `maxRetries(1)`, every call is sent once. After a timeout, or when
+the connection breaks after the audio was sent, a recognition isn't sent
+again, because the server may already have the audio. Reads, such as
 `streams().list()`, are tried again on 408/429/5xx and connection errors, and
 changes, such as `streams().add(...)`, only when no connection could be made.
 
 An injected `httpClient` keeps its proxy, interceptors and connection pool;
 the SDK sets its read and write timeouts from `standardTimeoutSeconds` and
-`enterpriseTimeoutSeconds`. For a single call, `timeoutMs(...)` on
-`RecognizeOptions` / `EnterpriseOptions` caps each attempt at that many
-milliseconds.
+`enterpriseTimeoutSeconds`. For [past plays](#past-plays-and-airplay-reports),
+it waits at least 90 seconds for data, and for airplay reports 150. For a
+single call, `timeoutMs(...)` on `RecognizeOptions` / `EnterpriseOptions`
+caps each attempt at that many milliseconds.
 
 ## Async
 
@@ -286,7 +286,8 @@ try (AsyncAudD audd = AudD.builder().apiToken("your-token").buildAsync()) {
 ## Streams
 
 A stream is a long-running URL (radio, Twitch, YouTube live) that AudD
-monitors and reports matches against. Manage streams via
+monitors and reports matches against. AudD also stores them, so you can
+[read the plays later](#past-plays-and-airplay-reports). Manage streams via
 `audd.streams()`:
 
 ```java
@@ -325,7 +326,8 @@ and log a body you can't read: a callback that gets another status is [put in
 a queue and sent again](https://docs.audd.io/streams#using-callbacks).
 
 `parseCallback` is overloaded for `InputStream`, `byte[]`, and Jackson
-`JsonNode`. The returned `CallbackEvent` has exactly one of `match()` /
+`JsonNode`. From an `InputStream`, it reads at most 1 MiB, and it throws an
+`AudDSerializationError` for a larger body. The returned `CallbackEvent` has exactly one of `match()` /
 `notification()` populated. A match is one play of a song: `song()` is the top
 match, and `alternatives()` can have other candidates for the same play,
 sometimes with a different `artist`/`title`. `song()` is `null` when the
@@ -423,6 +425,73 @@ SDK isn't required on the consuming side. The answer is either
 body a callback URL would receive, or `{"timeout":…,"timestamp":…}` when
 nothing happened. Send the newest `timestamp` as `since_time` on the next
 request.
+
+### Past plays and airplay reports
+
+AudD stores the plays of your streams for 13 months, so you can also read
+them later, without a server of your own. `streams().plays()` goes through
+all the plays in a time range:
+
+```java
+import io.audd.models.StreamPlay;
+import io.audd.streams.PlaysOptions;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+Instant start = Instant.parse("2026-12-20T00:00:00Z");
+Instant end = start.plus(7, ChronoUnit.DAYS);
+
+var plays = audd.streams().plays(
+    PlaysOptions.builder().radioIds(42).from(start).to(end).build());
+for (StreamPlay play : plays) {
+    System.out.println(play.timestamp() + " "
+        + play.song().artist() + " — " + play.song().title());
+}
+```
+
+A play has everything that a match from a callback has, and also a `playId()`
+and a `startTime()`. Leave out `radioIds` to get the plays of all your
+streams, or pass several IDs. Without times, you get the last 24 hours.
+`playsPage()` returns a single page with a `nextCursor()`, for example for a
+web page with a "Next" button.
+
+`streams().report()` counts the plays of each song:
+
+```java
+import io.audd.models.StreamReportRow;
+import io.audd.streams.ReportOptions;
+
+var rows = audd.streams().report(
+    ReportOptions.builder(start, end).groupBy("song").build());
+for (StreamReportRow row : rows) {
+    System.out.println(row.plays() + " " + row.artist() + " — " + row.title());
+}
+```
+
+Without `groupBy`, there's a row for each stream, song and day. The days are
+in UTC, or in the time zone that you set as `timezone`, for example
+`Europe/Berlin`. If you set one, let the report begin and end at midnight
+there, too: otherwise, the first and the last day aren't complete.
+
+`reportFile()` gets the report as a CSV or Excel file:
+
+```java
+import io.audd.models.StreamReportFile;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+StreamReportFile file = audd.streams().reportFile(
+    ReportOptions.builder(start, end).build(), "xlsx");
+Files.write(Path.of(file.filename()), file.content());
+```
+
+A report can cover up to 92 days, and `plays()` any number of days. The first
+stored plays are from December 19, 2026, and plays are stored only while your
+account has a callback URL (`https://audd.tech/empty/` is enough). With
+`AsyncAudD`, every method returns a `CompletableFuture`, and `plays()` passes
+the plays to a function of yours, one after another. The
+[docs](https://docs.audd.io/streams#past-plays-and-airplay-reports) have all
+the fields.
 
 ## Custom catalog (advanced)
 
