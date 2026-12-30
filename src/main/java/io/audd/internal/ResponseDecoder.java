@@ -2,6 +2,7 @@ package io.audd.internal;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.audd.errors.AudDApiError;
+import io.audd.errors.AudDInvalidAudioError;
 import io.audd.errors.AudDSerializationError;
 import io.audd.errors.AudDServerError;
 import io.audd.errors.ErrorMapping;
@@ -14,7 +15,8 @@ import java.util.function.Consumer;
  * else return the parsed JSON body:
  *
  * <ul>
- *   <li>non-2xx HTTP with non-JSON body → {@code AudDServerError} preserving status</li>
+ *   <li>non-2xx HTTP with non-JSON body → {@code AudDServerError} preserving status, or
+ *       {@code AudDInvalidAudioError} if an upload to a custom catalog is too large</li>
  *   <li>2xx with non-JSON body → {@code AudDSerializationError}</li>
  *   <li>{@code status=error} with code-51 + result → emit deprecation warning, strip error, fall through</li>
  *   <li>{@code status=error} otherwise → raise typed exception</li>
@@ -24,6 +26,7 @@ import java.util.function.Consumer;
 public final class ResponseDecoder {
     public static final int DEPRECATED_PARAMS_CODE = 51;
     public static final int HTTP_CLIENT_ERROR_FLOOR = 400;
+    private static final int HTTP_TOO_LARGE = 413;
 
     private ResponseDecoder() {}
 
@@ -40,6 +43,12 @@ public final class ResponseDecoder {
                                          boolean customCatalogContext) {
         JsonNode body = resp.jsonBody();
         if (body == null || !body.isObject()) {
+            if (customCatalogContext && resp.httpStatus() == HTTP_TOO_LARGE) {
+                throw new AudDInvalidAudioError(0,
+                    "HTTP 413: the file is too large to upload. Pass its URL instead, and our server downloads it",
+                    resp.httpStatus(), resp.requestId(),
+                    Collections.emptyMap(), null, null, null);
+            }
             // Non-2xx with non-JSON → AudDServerError preserving status.
             // 2xx with non-JSON → AudDSerializationError.
             if (resp.httpStatus() >= HTTP_CLIENT_ERROR_FLOOR) {

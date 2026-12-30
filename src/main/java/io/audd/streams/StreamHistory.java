@@ -35,7 +35,7 @@ final class StreamHistory {
     static final long REPORT_WAIT_MS = 150_000;
 
     private static final long DAY_S = 86_400;
-    /** One request can ask for at most 92 days. */
+    /** One request can ask for at most 93 days. */
     private static final long PART_S = 90 * DAY_S;
     private static final long HUNDRED_YEARS_S = 36_525 * DAY_S;
 

@@ -177,7 +177,7 @@ class ContractTest {
     void error904_inCustomCatalogContext_overriddenException() throws Exception {
         AudDApiError exc = errFromFixture("error_904_enterprise_unauthorized.json", true);
         assertThat(exc).isInstanceOf(AudDCustomCatalogAccessError.class);
-        assertThat(exc.serverMessage()).contains("Adding songs to your custom catalog");
+        assertThat(exc.serverMessage()).contains("Using a custom catalog");
     }
 
     @Test

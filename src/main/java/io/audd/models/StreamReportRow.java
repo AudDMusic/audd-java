@@ -18,7 +18,7 @@ public final class StreamReportRow extends ForwardCompatible {
     @JsonProperty("label") @JsonSetter(nulls = Nulls.SKIP) public String label = "";
     @JsonProperty("isrc") @JsonSetter(nulls = Nulls.SKIP) public String isrc = "";
     @JsonProperty("upc") @JsonSetter(nulls = Nulls.SKIP) public String upc = "";
-    @JsonProperty("audio_id") public Integer audioId;
+    @JsonProperty("audio_id") public Long audioId;
     @JsonProperty("plays") @JsonSetter(nulls = Nulls.SKIP) public Integer plays = 0;
     @JsonProperty("play_length") @JsonSetter(nulls = Nulls.SKIP) public Long playLength = 0L;
 
@@ -37,7 +37,7 @@ public final class StreamReportRow extends ForwardCompatible {
     public String upc() { return upc; }
 
     /** Set when the song is from your own catalog: the ID you passed to {@code customCatalog().add}. */
-    public Integer audioId() { return audioId; }
+    public Long audioId() { return audioId; }
 
     /** How many times the song was played. */
     public int plays() { return plays; }

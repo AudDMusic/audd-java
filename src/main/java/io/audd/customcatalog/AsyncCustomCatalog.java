@@ -1,31 +1,40 @@
 package io.audd.customcatalog;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import io.audd.errors.AudDConnectionError;
 import io.audd.internal.HttpClient;
+import io.audd.internal.HttpResponse;
 import io.audd.internal.ResponseDecoder;
 import io.audd.internal.RetryPolicy;
 import io.audd.internal.SourcePreparer;
+import io.audd.models.CatalogSong;
 import okhttp3.RequestBody;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
-/** Async client for the custom-catalog endpoint. <strong>Not</strong> for recognition. */
+/** Async client for the custom-catalog endpoints. <strong>Not</strong> for recognition. */
 public final class AsyncCustomCatalog {
     private final HttpClient http;
+    private final RetryPolicy uploadPolicy;
+    private final RetryPolicy readPolicy;
     private final RetryPolicy mutatingPolicy;
     private final Consumer<String> onDeprecation;
-    private final String uploadUrl;
+    private final String apiBase;
 
-    public AsyncCustomCatalog(HttpClient http, RetryPolicy mutatingPolicy, Consumer<String> onDeprecation, String apiBase) {
+    public AsyncCustomCatalog(HttpClient http, RetryPolicy uploadPolicy, RetryPolicy readPolicy,
+                              RetryPolicy mutatingPolicy, Consumer<String> onDeprecation, String apiBase) {
         this.http = http;
+        this.uploadPolicy = uploadPolicy;
+        this.readPolicy = readPolicy;
         this.mutatingPolicy = mutatingPolicy;
         this.onDeprecation = onDeprecation;
-        this.uploadUrl = apiBase + "/upload/";
+        this.apiBase = apiBase;
     }
 
     /**
@@ -49,7 +58,7 @@ public final class AsyncCustomCatalog {
         Map<String, String> base = new HashMap<>();
         base.put("audio_id", String.valueOf(audioId));
 
-        return mutatingPolicy.runAsync(() -> {
+        return send(uploadPolicy, () -> {
             Map<String, String> data = new HashMap<>(base);
             RequestBody body;
             try {
@@ -60,14 +69,28 @@ public final class AsyncCustomCatalog {
                     body = prepared.reopener().open();
                 }
             } catch (IOException e) {
-                CompletableFuture<io.audd.internal.HttpResponse> f = new CompletableFuture<>();
+                CompletableFuture<HttpResponse> f = new CompletableFuture<>();
                 f.completeExceptionally(e);
                 return f;
             }
-            return http.postFormAsync(uploadUrl, data, body);
-        }).thenApply(resp -> {
-            ResponseDecoder.decodeOrRaise(resp, onDeprecation, true);
-            return null;
-        });
+            return http.postAndWaitAsync(apiBase + "/upload/", data, body, CatalogSongs.WAIT_MS);
+        }).thenApply(body -> null);
+    }
+
+    /** See {@link CustomCatalog#list()}. */
+    public CompletableFuture<List<CatalogSong>> list() {
+        return send(readPolicy, () -> http.postAndWaitAsync(apiBase + "/list/", Map.of(), CatalogSongs.WAIT_MS))
+            .thenApply(CatalogSongs::parse);
+    }
+
+    /** See {@link CustomCatalog#delete(long)}. */
+    public CompletableFuture<Void> delete(long audioId) {
+        Map<String, String> data = Map.of("audio_id", String.valueOf(audioId));
+        return send(mutatingPolicy, () -> http.postAndWaitAsync(apiBase + "/delete/", data, CatalogSongs.WAIT_MS))
+            .thenApply(body -> null);
+    }
+
+    private CompletableFuture<JsonNode> send(RetryPolicy policy, Supplier<CompletableFuture<HttpResponse>> call) {
+        return policy.runAsync(call).thenApply(resp -> ResponseDecoder.decodeOrRaise(resp, onDeprecation, true));
     }
 }

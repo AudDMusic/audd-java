@@ -35,6 +35,41 @@ class RecognitionResultTest {
     }
 
     @Test
+    void anAudioIdOfAnySize_isThere() throws Exception {
+        for (long id : new long[] {0, 146, Integer.MAX_VALUE, Integer.MAX_VALUE + 1L, 5_000_000_000L, 9_007_199_254_740_991L}) {
+            Integer small = id <= Integer.MAX_VALUE ? (int) id : null;
+            String json = "{\"timecode\":\"01:45\",\"title\":\"T\",\"audio_id\":" + id + "}";
+            RecognitionResult clip = M.readValue(json, RecognitionResult.class);
+            assertThat(clip.audioIdLong()).isEqualTo(id);
+            assertThat(clip.audioId()).isEqualTo(small);
+            assertThat(clip.isCustomMatch()).isTrue();
+            assertThat(clip.isPublicMatch()).isFalse();
+            assertThat(M.valueToTree(clip).path("audio_id").asLong()).isEqualTo(id);
+
+            EnterpriseMatch match = M.readValue(json, EnterpriseMatch.class);
+            assertThat(match.audioIdLong()).isEqualTo(id);
+            assertThat(match.audioId()).isEqualTo(small);
+            assertThat(match.isCustomMatch()).isTrue();
+            assertThat(match.isPublicMatch()).isFalse();
+
+            StreamCallbackSong song = M.readValue(json, StreamCallbackSong.class);
+            assertThat(song.audioIdLong()).isEqualTo(id);
+            assertThat(song.audioId()).isEqualTo(small);
+            assertThat(M.readValue(json, StreamReportRow.class).audioId()).isEqualTo(id);
+        }
+        assertThat(M.readValue("{\"title\":\"T\"}", RecognitionResult.class).audioIdLong()).isNull();
+        assertThat(M.readValue("{\"audio_id\":\"5000000000\"}", EnterpriseMatch.class).audioIdLong()).isEqualTo(5_000_000_000L);
+    }
+
+    @Test
+    void anAudioIdThatIsSetByHand_isACustomMatch() {
+        RecognitionResult r = new RecognitionResult();
+        r.audioId = 7;
+        assertThat(r.isCustomMatch()).isTrue();
+        assertThat(r.audioIdLong()).isEqualTo(7);
+    }
+
+    @Test
     void thumbnailUrl_returnsNullForNonListnLink() throws Exception {
         String json = "{\"timecode\":\"00:00\",\"artist\":\"x\",\"title\":\"y\",\"song_link\":\"https://youtube.com/watch?v=1\"}";
         RecognitionResult r = M.readValue(json, RecognitionResult.class);

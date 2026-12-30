@@ -66,7 +66,7 @@ public final class PlaysPageOptions {
         }
         /**
          * Plays that started at this time or later. Default: 24 hours before
-         * {@link #to}. The time range can be up to 92 days long.
+         * {@link #to}. The time range can be up to 93 days long.
          */
         public Builder from(Instant from) { this.from = from; return this; }
         /** Plays that started before this time. Default: now. */

@@ -169,6 +169,8 @@ public final class AudD implements AutoCloseable {
 
         JsonNode body = ResponseDecoder.decodeOrRaise(resp, onDeprecation, false);
         JsonNode result = body.path("result");
+        // A list has all the matches in a custom catalog (all=true): the first one counts.
+        if (result.isArray()) result = result.path(0);
         if (!result.isObject()) return null;
         try {
             RecognitionResult r = MAPPER.treeToValue(result, RecognitionResult.class);
@@ -263,11 +265,11 @@ public final class AudD implements AutoCloseable {
             // set to: a failure surfaces as an exception so the caller can
             // check it before sending the upload again (an upload to an
             // audio_id that already holds a song replaces it). Other mutating
-            // operations (streams.add / setUrl / delete / setCallbackUrl)
-            // keep the standard MUTATING policy — they're server-idempotent
-            // on radioId and safe to retry on pre-upload connection errors.
+            // operations (customCatalog.delete, streams.add / setUrl / delete /
+            // setCallbackUrl) keep the standard MUTATING policy — they're
+            // server-idempotent and safe to retry on pre-upload connection errors.
             RetryPolicy noRetry = new RetryPolicy(RetryClass.MUTATING, 1, 0);
-            customCatalog = new CustomCatalog(http, noRetry, onDeprecation, apiBase);
+            customCatalog = new CustomCatalog(http, noRetry, readPolicy, mutatingPolicy, onDeprecation, apiBase);
         }
         return customCatalog;
     }

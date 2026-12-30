@@ -41,7 +41,7 @@ public final class ReportOptions {
 
     /**
      * A report about the plays that started at {@code from} or later, and
-     * before {@code to}: up to 92 days.
+     * before {@code to}: up to 93 days.
      *
      * @throws IllegalArgumentException if one of the times is null
      */

@@ -114,12 +114,24 @@ public final class HttpClient implements AutoCloseable {
      * can have, doesn't apply here.
      */
     public HttpResponse postAndWait(String url, Map<String, String> fields, long waitMs) throws IOException {
-        return execute(newCallThatWaits(url, fields, waitMs));
+        return postAndWait(url, fields, null, waitMs);
+    }
+
+    /** {@link #postAndWait(String, Map, long)} with a file. */
+    public HttpResponse postAndWait(String url, Map<String, String> fields, RequestBody fileBody, long waitMs)
+            throws IOException {
+        return execute(newCallThatWaits(url, fields, fileBody, waitMs));
     }
 
     /** Async variant of {@link #postAndWait}. */
     public CompletableFuture<HttpResponse> postAndWaitAsync(String url, Map<String, String> fields, long waitMs) {
-        return enqueue(() -> newCallThatWaits(url, fields, waitMs), this::wrap);
+        return postAndWaitAsync(url, fields, null, waitMs);
+    }
+
+    /** Async variant of {@link #postAndWait} with a file. */
+    public CompletableFuture<HttpResponse> postAndWaitAsync(String url, Map<String, String> fields,
+                                                            RequestBody fileBody, long waitMs) {
+        return enqueue(() -> newCallThatWaits(url, fields, fileBody, waitMs), this::wrap);
     }
 
     /**
@@ -128,14 +140,14 @@ public final class HttpClient implements AutoCloseable {
      * a content type are no files, and are wrapped like any other response.
      */
     public HttpResponse postForFile(String url, Map<String, String> fields, long waitMs) throws IOException {
-        try (Response res = newCallThatWaits(url, fields, waitMs).execute()) {
+        try (Response res = newCallThatWaits(url, fields, null, waitMs).execute()) {
             return wrapFile(res);
         }
     }
 
     /** Async variant of {@link #postForFile}. */
     public CompletableFuture<HttpResponse> postForFileAsync(String url, Map<String, String> fields, long waitMs) {
-        return enqueue(() -> newCallThatWaits(url, fields, waitMs), this::wrapFile);
+        return enqueue(() -> newCallThatWaits(url, fields, null, waitMs), this::wrapFile);
     }
 
     /** GET with query params. {@code api_token} is added unless already present. */
@@ -207,13 +219,13 @@ public final class HttpClient implements AutoCloseable {
         HttpResponse wrap(Response res) throws IOException;
     }
 
-    private Call newCallThatWaits(String url, Map<String, String> fields, long waitMs) {
+    private Call newCallThatWaits(String url, Map<String, String> fields, RequestBody fileBody, long waitMs) {
         long own = http.readTimeoutMillis(); // 0 is no timeout
         return http.newBuilder()
                 .readTimeout(own == 0 ? 0 : Math.max(own, waitMs), TimeUnit.MILLISECONDS)
                 .callTimeout(0, TimeUnit.MILLISECONDS)
                 .build()
-                .newCall(buildPostRequest(url, fields, null));
+                .newCall(buildPostRequest(url, fields, fileBody));
     }
 
     private Call newCall(Request req, Long timeoutMs) {

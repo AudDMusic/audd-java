@@ -19,6 +19,7 @@ public final class EnterpriseMatch extends ForwardCompatible {
     @JsonProperty("timecode") public String timecode;
     /** Custom-catalog match identifier (the audio_id you uploaded the track under). */
     @JsonProperty("audio_id") public Integer audioId;
+    private Long audioIdLong;
     @JsonProperty("artist") public String artist;
     @JsonProperty("title") public String title;
     @JsonProperty("album") public String album;
@@ -46,6 +47,22 @@ public final class EnterpriseMatch extends ForwardCompatible {
     public Integer score() { return score; }
     public String timecode() { return timecode; }
     public Integer audioId() { return audioId; }
+
+    /** Internal: takes the ID from the JSON. {@link #audioId} stays null if it doesn't fit into an int. */
+    @JsonProperty("audio_id")
+    public void setAudioId(Long id) {
+        audioIdLong = id;
+        audioId = id == null || id != id.intValue() ? null : id.intValue();
+    }
+
+    /**
+     * {@link #audioId()} for an {@code audio_id} of any size. An ID above
+     * {@link Integer#MAX_VALUE}, such as a barcode, is only here, and
+     * {@link #audioId()} returns null for it.
+     */
+    @JsonProperty("audio_id")
+    public Long audioIdLong() { return audioId != null ? Long.valueOf(audioId) : audioIdLong; }
+
     public String artist() { return artist; }
     public String title() { return title; }
     public String album() { return album; }
@@ -60,11 +77,11 @@ public final class EnterpriseMatch extends ForwardCompatible {
     public Double endSeconds() { return endSeconds; }
 
     @JsonIgnore
-    public boolean isCustomMatch() { return audioId != null; }
+    public boolean isCustomMatch() { return audioIdLong() != null; }
 
     @JsonIgnore
     public boolean isPublicMatch() {
-        return audioId == null && (artist != null || (title != null && !title.isEmpty()));
+        return !isCustomMatch() && (artist != null || (title != null && !title.isEmpty()));
     }
 
     @JsonIgnore

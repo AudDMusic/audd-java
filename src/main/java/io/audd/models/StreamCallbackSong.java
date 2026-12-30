@@ -13,6 +13,7 @@ import java.util.List;
 public final class StreamCallbackSong extends ForwardCompatible {
     /** Set when the song is from your own catalog: the ID you passed to {@code customCatalog().add}. */
     @JsonProperty("audio_id") public Integer audioId;
+    private Long audioIdLong;
     @JsonProperty("artist") public String artist;
     @JsonProperty("title") public String title;
     @JsonProperty("score") public Integer score;
@@ -30,6 +31,22 @@ public final class StreamCallbackSong extends ForwardCompatible {
     @JsonProperty("musicbrainz") public List<MusicBrainzEntry> musicbrainz;
 
     public Integer audioId() { return audioId; }
+
+    /** Internal: takes the ID from the JSON. {@link #audioId} stays null if it doesn't fit into an int. */
+    @JsonProperty("audio_id")
+    public void setAudioId(Long id) {
+        audioIdLong = id;
+        audioId = id == null || id != id.intValue() ? null : id.intValue();
+    }
+
+    /**
+     * {@link #audioId()} for an {@code audio_id} of any size. An ID above
+     * {@link Integer#MAX_VALUE}, such as a barcode, is only here, and
+     * {@link #audioId()} returns null for it.
+     */
+    @JsonProperty("audio_id")
+    public Long audioIdLong() { return audioId != null ? Long.valueOf(audioId) : audioIdLong; }
+
     public String artist() { return artist; }
     public String title() { return title; }
     public Integer score() { return score; }

@@ -242,7 +242,7 @@ class StreamPlaysTest {
 
     @BothClients
     void playsPage_errors(boolean async) {
-        String tooLong = "Getting stream plays failed: from `from_time` to `to_time` can be at most 92 days.";
+        String tooLong = "Getting stream plays failed: from `from_time` to `to_time` can be at most 93 days.";
         answer(failure(612, tooLong));
         assertThatThrownBy(() -> api(async).playsPage(null))
             .isInstanceOfSatisfying(AudDInvalidRequestError.class, e -> {
@@ -666,7 +666,7 @@ class StreamPlaysTest {
     @BothClients
     void report_errors(boolean async) {
         ReportOptions options = ReportOptions.builder(Instant.EPOCH, START).build();
-        answer(failure(612, "at most 92 days"), new MockResponse().setResponseCode(404).setBody("<html>404</html>"));
+        answer(failure(612, "at most 93 days"), new MockResponse().setResponseCode(404).setBody("<html>404</html>"));
         assertThatThrownBy(() -> api(async).report(options)).isInstanceOf(AudDInvalidRequestError.class);
         assertThatThrownBy(() -> api(async).report(options)).isInstanceOf(AudDServerError.class);
     }
@@ -726,7 +726,7 @@ class StreamPlaysTest {
                 .isInstanceOfSatisfying(AudDSerializationError.class, e -> assertThat(e.rawText()).isEqualTo(body));
         });
 
-        answer(failure(612, "at most 92 days"), failure(906, "`timezone` must be an IANA name").setResponseCode(400));
+        answer(failure(612, "at most 93 days"), failure(906, "`timezone` must be an IANA name").setResponseCode(400));
         for (int code : new int[] {612, 906}) {
             assertThatThrownBy(() -> api(async).reportFile(options, "csv"))
                 .isInstanceOfSatisfying(AudDInvalidRequestError.class, e -> assertThat(e.errorCode()).isEqualTo(code));

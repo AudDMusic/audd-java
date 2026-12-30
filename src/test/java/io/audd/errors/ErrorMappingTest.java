@@ -25,7 +25,7 @@ class ErrorMappingTest {
         JsonNode body = M.readTree("{\"status\":\"error\",\"error\":{\"error_code\":904,\"error_message\":\"orig\"}}");
         AudDApiError exc = ErrorMapping.buildFromErrorBody(body, 200, null, true);
         assertThat(exc).isInstanceOf(AudDCustomCatalogAccessError.class);
-        assertThat(exc.serverMessage()).contains("Adding songs to your custom catalog");
+        assertThat(exc.serverMessage()).contains("Using a custom catalog");
         assertThat(exc.serverMessage()).contains("[Server message: orig]");
     }
 
@@ -58,7 +58,7 @@ class ErrorMappingTest {
 
     @Test
     void code612_mapsToInvalidRequest() throws Exception {
-        JsonNode body = M.readTree("{\"status\":\"error\",\"error\":{\"error_code\":612,\"error_message\":\"at most 92 days\"}}");
+        JsonNode body = M.readTree("{\"status\":\"error\",\"error\":{\"error_code\":612,\"error_message\":\"at most 93 days\"}}");
         assertThat(ErrorMapping.buildFromErrorBody(body, 200, null, false)).isInstanceOf(AudDInvalidRequestError.class);
     }
 
@@ -66,6 +66,12 @@ class ErrorMappingTest {
     void code613_mapsToRateLimit() throws Exception {
         JsonNode body = M.readTree("{\"status\":\"error\",\"error\":{\"error_code\":613,\"error_message\":\"at most 10 a minute\"}}");
         assertThat(ErrorMapping.buildFromErrorBody(body, 200, null, false)).isInstanceOf(AudDRateLimitError.class);
+    }
+
+    @Test
+    void code614_mapsToRateLimit() throws Exception {
+        JsonNode body = M.readTree("{\"status\":\"error\",\"error\":{\"error_code\":614,\"error_message\":\"too many uploads\"}}");
+        assertThat(ErrorMapping.buildFromErrorBody(body, 200, null, true)).isInstanceOf(AudDRateLimitError.class);
     }
 
     @Test

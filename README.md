@@ -431,7 +431,8 @@ request.
 > longer audio files). The custom-catalog endpoint manipulates
 > your **private fingerprint catalog** so AudD's recognition can later
 > identify *your own* tracks for *your account only*. Requires special
-> access — contact api@audd.io if you need it enabled.
+> access — contact api@audd.io if you need it enabled. With this access,
+> `audd.recognize(...)` searches your songs instead of our music database.
 
 ```java
 audd.customCatalog().add(146, Path.of("track.mp3"));
