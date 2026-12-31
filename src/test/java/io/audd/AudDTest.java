@@ -245,6 +245,22 @@ class AudDTest {
     }
 
     @Test
+    void recognizeEnterprise_withoutAnEndOffsetTheEndIsUnknown() throws Exception {
+        // A match from a custom catalog can come without one. An end of 0 would be before the start.
+        server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":["
+            + "{\"offset\":\"00:24\",\"songs\":[{\"audio_id\":7,\"start_offset\":1},"
+            + "{\"audio_id\":8,\"start_offset\":1,\"end_offset\":0}]}]}"));
+
+        List<EnterpriseMatch> matches = audd.recognizeEnterprise("https://example.com/audio.mp3",
+            EnterpriseOptions.builder().limit(1).build());
+        assertThat(matches).hasSize(2);
+        assertThat(matches).allSatisfy(match -> {
+            assertThat(match.startSeconds()).isEqualTo(24.001);
+            assertThat(match.endSeconds()).isNull();
+        });
+    }
+
+    @Test
     void recognizeEnterprise_defaultRequestSendsAccurateOffsets() throws Exception {
         server.enqueue(new MockResponse().setBody("{\"status\":\"success\",\"result\":[]}"));
 

@@ -336,7 +336,8 @@ public final class AudD implements AutoCloseable {
      * Anchor each song in a chunk to its position in the user's file. The chunk
      * offset is the fragment's start in the file; per-song start/end offsets are
      * milliseconds within the fragment. Sets startSeconds/endSeconds when the
-     * chunk offset parses; leaves them null otherwise.
+     * chunk offset parses; leaves them null otherwise. Without an end offset, the
+     * end is unknown, so endSeconds stays null.
      */
     static void applyChunkPositions(EnterpriseChunkResult chunk) {
         Double base = offsetToSeconds(chunk.offset());
@@ -345,7 +346,9 @@ public final class AudD implements AutoCloseable {
         for (EnterpriseMatch song : chunk.songs()) {
             if (song == null) continue;
             song.startSeconds = (baseMs + (song.startOffset == null ? 0 : song.startOffset)) / 1000.0;
-            song.endSeconds = (baseMs + (song.endOffset == null ? 0 : song.endOffset)) / 1000.0;
+            if (song.endOffset != null && song.endOffset != 0) {
+                song.endSeconds = (baseMs + song.endOffset) / 1000.0;
+            }
         }
     }
 

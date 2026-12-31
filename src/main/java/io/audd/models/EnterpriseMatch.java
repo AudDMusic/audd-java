@@ -39,8 +39,8 @@ public final class EnterpriseMatch extends ForwardCompatible {
     @JsonIgnore public Double startSeconds;
     /**
      * Where this song ends in the user's file, in seconds. Computed from the
-     * chunk offset plus {@link #endOffset}; null when the chunk offset can't
-     * be parsed. Not a wire field.
+     * chunk offset plus {@link #endOffset}; null when there is no end offset, or
+     * when the chunk offset can't be parsed. Not a wire field.
      */
     @JsonIgnore public Double endSeconds;
 
